@@ -134,7 +134,7 @@ export default function Home() {
             <div className="relative">
               <div className="absolute inset-0 bg-primary-500/30 rounded-xl blur-lg" />
               <div className="gb-menu-mark relative w-10 h-10 flex items-center justify-center shadow-lg shadow-primary-500/30">
-                <span className="text-xl">⚡</span>
+                <svg aria-hidden viewBox="0 0 16 16" width="69%" shapeRendering="crispEdges"><path fill="#ffbf65" d="M8 1H14V3H12V5H10V7H13V9H11V11H9V13H7V15H4V12H6V9H2V7H4V5H6V3H8Z"/></svg>
               </div>
             </div>
             <h1 className="text-xl font-bold text-gradient">GO BEYOND</h1>

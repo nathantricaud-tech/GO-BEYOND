@@ -578,3 +578,47 @@ h1,h2,.btn-primary {font-family: ui-monospace, "Courier New", monospace; font-we
 @media (prefers-reduced-motion:no-preference) {
   .gb-pose {animation:gb-pop .4s steps(5)}
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .gb-pose .gb-limbs, .gb-pose rect, .gb-pose path:first-child {
+    animation-duration: 1.8s;
+    animation-timing-function: steps(8);
+    animation-iteration-count: infinite;
+  }
+  :is([data-pose="l1"],[data-pose="l2"]) .gb-limbs {animation-name:gb-squat}
+  @keyframes gb-squat {50%{d:path("M16 8L16 17H17V26H21M16 10H27")}}
+  :is([data-pose="l1"],[data-pose="l2"]) rect {animation-name:gb-squat-head}
+  @keyframes gb-squat-head {50%{transform:translate(3px,-3px)}}
+  :is([data-pose="c1"],[data-pose="c5"]) .gb-limbs {animation-name:gb-pressup}
+  @keyframes gb-pressup {50%{d:path("M8 16L16 18L26 21M9 17V21H6")}}
+  :is([data-pose="c1"],[data-pose="c5"]) rect {animation-name:gb-pressup-head}
+  @keyframes gb-pressup-head {50%{transform:translate(0px,3px)}}
+  :is([data-pose="b1"]) .gb-limbs {animation-name:gb-pull}
+  @keyframes gb-pull {50%{d:path("M16 10V17L13 23M16 17L19 23M6 5L8 9L16 11L24 9L26 5")}}
+  :is([data-pose="b1"]) rect {animation-name:gb-pull-head}
+  @keyframes gb-pull-head {50%{transform:translate(0px,-4px)}}
+  :is([data-pose="a1"],[data-pose="a3"]) .gb-limbs {animation-name:gb-curl}
+  @keyframes gb-curl {50%{d:path("M14 10V20L11 27M14 20L17 27M14 12L18 18L22 24")}}
+  :is([data-pose="a1"],[data-pose="a3"]) path:first-child {animation-name:gb-curl-weight}
+  @keyframes gb-curl-weight {50%{transform:translate(-1px,13px)}}
+  :is([data-pose="c2"]) .gb-limbs {animation-name:gb-bench}
+  @keyframes gb-bench {50%{d:path("M8 18H20L25 20V26M10 17V15")}}
+  :is([data-pose="c2"]) path:first-child {animation-name:gb-bench-weight}
+  @keyframes gb-bench-weight {50%{transform:translateY(7px)}}
+  :is([data-pose="co2"]) .gb-limbs {animation-name:gb-crunch}
+  @keyframes gb-crunch {50%{d:path("M6 19L14 23L21 14L27 23M7 20L13 17")}}
+  :is([data-pose="co2"]) rect {animation-name:gb-crunch-head}
+  @keyframes gb-crunch-head {50%{transform:translate(-3px,6px)}}
+  :is([data-pose="ca1"],[data-pose="ca6"],[data-pose="h3"]) .gb-limbs {animation-name:gb-run}
+  @keyframes gb-run {50%{d:path("M17 9L14 17L19 19L24 26M14 17L10 22L5 18M10 10L14 12L19 15L23 18")}}
+  :is([data-pose="h1"],[data-pose="h2"]) .gb-limbs {animation-name:gb-jump}
+  @keyframes gb-jump {50%{d:path("M16 9V16L12 19L15 22M16 16L20 19L17 22M7 1L16 11L25 1")}}
+  :is([data-pose="h1"],[data-pose="h2"]) rect {animation-name:gb-jump-head}
+  @keyframes gb-jump-head {50%{transform:translate(0px,-3px)}}
+  :is([data-pose="a2"]) .gb-limbs {animation-name:gb-dip}
+  @keyframes gb-dip {50%{d:path("M12 15V23L21 23L28 26M12 16L7 16V19")}}
+  :is([data-pose="a2"]) rect {animation-name:gb-dip-head}
+  @keyframes gb-dip-head {50%{transform:translate(0px,3px)}}
+  :is([data-pose="co4"]) .gb-limbs {animation-name:gb-raise}
+  @keyframes gb-raise {50%{d:path("M8 22H18L28 18M10 23H15")}}
+}

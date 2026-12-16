@@ -54,9 +54,9 @@ export default function ExerciseAnimation({ id, size = 56, emoji }: {
 }) {
   const pose = id && poses[id];
   return <div aria-hidden className="shrink-0 rounded-xl bg-violet-950/75 border border-purple-300/30 flex items-center justify-center" style={{width:size,height:size}}>
-    {pose ? <svg viewBox="0 0 32 32" width="92%" height="92%" className={size > 90 ? "gb-symbol gb-pose" : "gb-symbol"} fill="none" strokeLinecap="square" strokeLinejoin="round">
+    {pose ? <svg viewBox="0 0 32 32" width="92%" height="92%" data-pose={size > 90 ? id : undefined} className={size > 90 ? "gb-symbol gb-pose" : "gb-symbol"} fill="none" strokeLinecap="square" strokeLinejoin="round">
       <path d={pose[3]} stroke="#ffba74" strokeWidth="2" />
-      <path d={pose[2]} stroke="#8efac9" strokeWidth="2.8" />
+      <path className="gb-limbs" d={pose[2]} stroke="#8efac9" strokeWidth="2.8" />
       <rect x={pose[0]-2.75} y={pose[1]-2.75} width="5.5" height="5.5" rx="1" fill="#ffefc2" />
     </svg> : emoji}
   </div>;

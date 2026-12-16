@@ -10,6 +10,12 @@ import { translateExercise, translateDifficulty, translateCategory, translateEqu
 import { translateProgram } from "@/lib/program-i18n";
 import { useLang } from "@/lib/i18n";
 
+function localReps(value: string, lang: string) {
+  return lang === "fr"
+    ? value.replace("each leg", "par jambe").replace("each side", "de chaque côté").replace("each", "de chaque côté")
+    : value.replace("chaque jambe", "each leg").replace("chaque côté", "each side").replace("effort", "work").replace("repos", "rest");
+}
+
 interface Props { userGoal: string; profileId: number }
 
 export default function Exercises({ userGoal, profileId }: Props) {
@@ -166,7 +172,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                   <p className="text-gray-400 text-center text-sm mb-5">{selectedEx.description}</p>
                   <div className="grid grid-cols-3 gap-3 mb-5">
                     <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-red-400">≈{sessionFor(selectedEx).caloriesBurned}</span><p className="text-xs text-gray-500">kcal</p></div>
-                    <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-blue-400">{selectedEx.defaultSets}×{selectedEx.defaultReps}</span><p className="text-xs text-gray-500">{lang === "fr" ? "Séries × répétitions" : "Sets × Reps"}</p></div>
+                    <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-blue-400">{selectedEx.defaultSets}×{localReps(selectedEx.defaultReps, lang)}</span><p className="text-xs text-gray-500">{lang === "fr" ? "Séries × répétitions" : "Sets × Reps"}</p></div>
                     <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-primary-400">{selectedEx.muscles.length}</span><p className="text-xs text-gray-500">Muscles</p></div>
                   </div>
                   <div className="mb-5"><p className="text-xs font-semibold text-gray-400 uppercase mb-2">{lang === "fr" ? "Muscles sollicités" : "Muscles worked"}</p><div className="flex flex-wrap gap-1.5">{selectedEx.muscles.map(m => <span key={m} className="text-xs px-2 py-1 bg-white/5 rounded-lg text-gray-300">{m}</span>)}</div></div>
@@ -186,7 +192,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                     const session = sessionFor(selectedEx);
                     return (
                       <div className="mb-5 bg-white/5 rounded-2xl p-4">
-                        <p className="text-xs font-semibold text-gray-400 uppercase mb-3">Qu&apos;as-tu vraiment fait ?</p>
+                        <p className="text-xs font-semibold text-gray-400 uppercase mb-3">{lang === "fr" ? "Qu’as-tu fait pendant cette séance ?" : "What did you do this session?"}</p>
                         {mode === "reps" && (
                           <div className="grid grid-cols-2 gap-3 mb-3">
                             <div>
@@ -355,7 +361,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                             <ExerciseAnimation id={ex.id} category={ex.category} emoji={ex.emoji} size={36} />
                             <div className="min-w-0">
                               <span className={`text-sm ${done ? "text-primary-400" : "text-gray-300"}`}>{ex.name}</span>
-                              <span className="text-xs text-gray-500 ml-2">{we.sets}×{we.reps} · rest {we.rest}</span>
+                              <span className="text-xs text-gray-500 ml-2">{we.sets}×{localReps(we.reps, lang)} · {lang === "fr" ? "repos" : "rest"} {localReps(we.rest, lang)}</span>
                             </div>
                           </div>
                           <span
