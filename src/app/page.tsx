@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { House, Dumbbell, Salad, CookingPot, ChartNoAxesColumn, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
+import { useSeason, Weather } from "@/components/Season";
+import { Pixel } from "@/components/Pixels";
 import ProfileSetup from "@/components/ProfileSetup";
 import Dashboard from "@/components/Dashboard";
 import MealPlanner from "@/components/MealPlanner";
@@ -29,13 +31,12 @@ interface Profile {
 
 type TabType = "dashboard" | "training" | "nutrition" | "recipes" | "progress";
 
-const icons = { dashboard: House, training: Dumbbell, nutrition: Salad, recipes: CookingPot, progress: ChartNoAxesColumn };
 function TabIcon({ tab }: { tab: TabType }) {
-  const Icon = icons[tab];
-  return <Icon size={20} aria-hidden className="inline-block" strokeWidth={2.4} />;
+  return <span className="bit-tab"><Pixel name={tab} size={24}/></span>;
 }
 
 export default function Home() {
+  useSeason();
   const { t, lang, setLang } = useLang();
   const [authed, setAuthed] = useState<boolean | null>(null); // null = checking session
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -93,7 +94,7 @@ export default function Home() {
 
   // ---- 2. Not logged in ----
   if (!authed) {
-    return <AuthScreen onAuthed={checkSession} />;
+    return <><Weather/><AuthScreen onAuthed={checkSession} /></>;
   }
 
   // ---- 3. Logged in, no profile yet (or editing) ----
@@ -127,6 +128,7 @@ export default function Home() {
 
   return (
     <div className={`min-h-screen bg-mesh ${bgTintByTab[activeTab]} pb-24 sm:pb-6`}>
+      <Weather home={activeTab === "dashboard"}/>
       <AvatarTheme avatarId={profile.avatar} />
       <header className="sticky top-0 z-40 glass-strong safe-top">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -170,7 +172,7 @@ export default function Home() {
           <div className="flex gap-1 bg-white/5 p-1 rounded-2xl">
             {tabs.map((tab) => (
               <button
-                key={tab.id}
+                key={tab.id} aria-current={activeTab === tab.id ? "page" : undefined}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center justify-center gap-2 flex-1 px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-300 ${
                   activeTab === tab.id
@@ -178,7 +180,7 @@ export default function Home() {
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <span className={activeTab === tab.id ? "animate-bounce-subtle" : ""}><TabIcon tab={tab.id} /></span>
+                <span className="bit-slot"><TabIcon tab={tab.id} /></span>
                 <span>{tab.label}</span>
               </button>
             ))}
@@ -194,11 +196,11 @@ export default function Home() {
         {activeTab === "progress" && <ProgressHub profile={profile} onWeightLogged={checkSession} />}
       </main>
 
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 glass-strong z-40 safe-bottom">
+      <nav className="bit-dock sm:hidden fixed bottom-0 left-0 right-0 glass-strong z-40 safe-bottom">
         <div className="flex">
           {tabs.map((tab) => (
             <button
-              key={tab.id}
+              key={tab.id} aria-current={activeTab === tab.id ? "page" : undefined}
               onClick={() => setActiveTab(tab.id)}
               className={`flex-1 flex flex-col items-center gap-1 py-3 transition-all relative tappable ${
                 activeTab === tab.id ? "text-primary-400" : "text-gray-500"
@@ -207,7 +209,7 @@ export default function Home() {
               {activeTab === tab.id && (
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-12 h-1 bg-gradient-to-r from-primary-500 to-primary-400 rounded-full" />
               )}
-              <span className={`text-xl ${activeTab === tab.id ? "animate-bounce-subtle" : ""}`}><TabIcon tab={tab.id} /></span>
+              <span className="bit-slot"><TabIcon tab={tab.id} /></span>
               <span className="text-[10px] font-medium">{tab.label}</span>
             </button>
           ))}

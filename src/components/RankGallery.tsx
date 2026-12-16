@@ -1,4 +1,5 @@
 "use client";
+import { Pixel } from "./Pixels";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import ExerciseAnimation from "./ExerciseAnimation";
@@ -285,20 +286,20 @@ export function RankSection({ profileId }: { profileId: number }) {
       )}
 
       {/* Current rank badge, big and central */}
-      <div className="animate-fade-in glass-strong rounded-3xl p-6 text-center relative overflow-hidden">
+      <div className="bit-rank animate-fade-in glass-strong rounded-3xl p-6 text-center relative overflow-hidden">
         <div
           className="absolute inset-0 opacity-20 rank-bg-shift"
           style={{ background: `radial-gradient(circle at 50% 0%, ${data.rank.color}, transparent 70%)` }}
         />
         <div className="relative">
           <div
-            className="w-32 h-32 mx-auto rounded-3xl flex items-center justify-center text-7xl mb-4 rank-badge-float"
+            className="w-32 h-32 mx-auto rounded-3xl flex items-center justify-center text-7xl mb-4 rank-badge-float bit-badge"
             style={{ background: `${data.rank.color}22`, border: `1px solid ${data.rank.color}55`, boxShadow: `0 0 40px ${data.rank.color}44` }}
           >
-            {data.rank.emoji}
+            <span className="bit-crown"><Pixel name="rank" size={32}/></span>{data.rank.emoji}
           </div>
           <p className="text-3xl font-extrabold tracking-wide" style={{ color: data.rank.color }}>{lang === "fr" ? data.rank.name : (RANK_NAME_EN[data.rank.key] || data.rank.name)}</p>
-          <p className="text-gray-400 text-sm mt-1">{animatedPoints} points d&apos;assiduité</p>
+          <p className="text-gray-400 text-sm mt-1">{animatedPoints} {lang === "fr" ? "points d’assiduité" : "consistency points"}</p>
 
           {data.nextRank ? (
             <div className="mt-5">
@@ -312,7 +313,7 @@ export function RankSection({ profileId }: { profileId: number }) {
                   style={{ width: `${data.progressPct}%`, background: `linear-gradient(90deg, ${data.rank.color}, ${data.nextRank.color})` }}
                 />
               </div>
-              <p className="text-[11px] text-gray-500 mt-1.5">{data.pointsIntoRank} / {data.pointsForNextRank} pts vers le rang suivant</p>
+              <p className="text-[11px] text-gray-500 mt-1.5">{data.pointsIntoRank} / {data.pointsForNextRank} {lang === "fr" ? "pts vers le rang suivant" : "pts toward the next rank"}</p>
             </div>
           ) : (
             <p className="mt-4 text-sm font-medium" style={{ color: data.rank.color }}>
@@ -353,6 +354,7 @@ export function RankSection({ profileId }: { profileId: number }) {
         </div>
         <div className="flex items-center gap-4">
           <ExerciseAnimation
+            id={data.todaysQuest.id}
             emoji={data.todaysQuest.emoji}
             category={data.todaysQuest.category}
             animationType={inferAnimationType({ name: data.todaysQuest.name, category: data.todaysQuest.category } as any)}

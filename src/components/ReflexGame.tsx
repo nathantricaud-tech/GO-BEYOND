@@ -1,4 +1,5 @@
 "use client";
+import { ArcadeTrack, Pixel } from "./Pixels";
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
@@ -203,7 +204,7 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
     return lang === "fr" ? "Frappe la Cible" : "Hit the Target";
   };
 
-  const gameEmoji = (g: GameKey) => (g === "colors" ? "⚡" : "🎯");
+  const gameEmoji = (g: GameKey) => <Pixel name={g} size={34}/>;
 
   return createPortal(
     <>
@@ -215,10 +216,10 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
           style={{ transform: `translateX(${dragOffset}px)`, transition: dragOffset ? "none" : "transform 0.3s ease" }}
-          className="fixed bottom-36 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-red-500 via-blue-500 to-yellow-400 shadow-lg shadow-black/40 flex items-center justify-center text-2xl active:scale-90 transition-transform"
+          className="bit-launch fixed bottom-36 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-red-500 via-blue-500 to-yellow-400 shadow-lg shadow-black/40 flex items-center justify-center text-2xl active:scale-90 transition-transform"
           aria-label={lang === "fr" ? "Ouvrir les mini-jeux" : "Open mini-games"}
         >
-          🎮
+          <Pixel name="bot" size={34}/>
         </button>
       )}
 
@@ -237,12 +238,12 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
       {/* Game modal */}
       {open && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={closeGame}>
-          <div className="glass-strong rounded-3xl w-full max-w-sm max-h-[85dvh] overflow-y-auto p-6 relative" onClick={(e) => e.stopPropagation()}>
+          <div className="bit-arcade glass-strong rounded-3xl w-full max-w-sm max-h-[85dvh] overflow-y-auto p-6 relative" onClick={(e) => e.stopPropagation()}>
             <button onClick={closeGame} className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-gray-300 z-10">✕</button>
 
             {screen === "picker" && (
               <div className="pt-4">
-                <p className="text-3xl text-center mb-1">🎮</p>
+                <ArcadeTrack total={ROUNDS} />
                 <h3 className="text-xl font-bold text-white text-center mb-5">{lang === "fr" ? "Mini-Jeux" : "Mini-Games"}</h3>
                 <div className="space-y-3">
                   {(["colors", "dots"] as GameKey[]).map((g) => (
@@ -303,14 +304,15 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
             {screen === "playing" && game === "colors" && current && (
               <div className="text-center pt-4 flex flex-col min-h-[55vh]">
                 <p className="text-xs text-gray-500 mb-4">{lang === "fr" ? "Manche" : "Round"} {round + 1} / {ROUNDS}</p>
+                <ArcadeTrack total={ROUNDS} step={round} />
                 <div className="flex justify-center mb-8">
                   <div
                     key={round} role="img" aria-label={COLORS.find(c => c.key === current.key)?.[lang === "fr" ? "label_fr" : "label_en"]}
-                    className="gb-target w-32 h-32 rounded-full shadow-lg"
+                    className="gb-target bit-orb w-32 h-32 rounded-full shadow-lg"
                     style={{ background: current.bg, boxShadow: `0 0 40px ${current.bg}66` }}
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-3 mt-auto pb-1">
+                <div className="bit-keys grid grid-cols-3 gap-3 mt-auto pb-1">
                   {COLORS.map((c) => (
                     <button
                       key={c.key}
@@ -328,20 +330,22 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
             {screen === "playing" && game === "dots" && dotPos && (
               <div className="pt-4 flex flex-col min-h-[65vh]">
                 <p className="text-xs text-gray-500 mb-2 text-center">{lang === "fr" ? "Manche" : "Round"} {round + 1} / {ROUNDS}</p>
+                <ArcadeTrack total={ROUNDS} step={round} />
                 <div className="gb-field relative flex-1 rounded-2xl bg-white/5 overflow-hidden">
                   <button
                     onClick={handleDotHit}
                     style={{ left: `${dotPos.x}%`, top: `${dotPos.y}%`, transform: "translate(-50%, -50%)" }}
                     className="absolute w-12 h-12 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 shadow-lg active:scale-90 transition-transform"
                     aria-label={lang === "fr" ? "Toucher la cible" : "Hit the target"}
-                  ><span key={round} className="gb-dot absolute inset-0 rounded-full pointer-events-none" /></button>
+                  ><span key={round} className="gb-dot bit-orb absolute inset-0 rounded-full pointer-events-none" /></button>
                 </div>
               </div>
             )}
 
             {screen === "results" && game && (
               <div className="pt-4">
-                <p className="gb-score text-3xl text-center mb-2">🏁</p>
+                <p className="gb-score text-3xl text-center mb-2"><Pixel name="flag" size={36}/></p>
+                <ArcadeTrack total={ROUNDS} step={ROUNDS} />
                 <h3 className="text-lg font-bold text-white text-center mb-4">{lang === "fr" ? "Résultats" : "Results"} — {gameTitle(game)}</h3>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
