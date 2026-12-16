@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Dish from "./Dish";
 import ModalPortal from "./ModalPortal";
 import { recipes as allRecipes, type Recipe } from "@/lib/nutrition";
 import { getRecipeVisual } from "@/lib/recipe-visuals";
@@ -38,6 +39,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
           logDate: new Date().toISOString().slice(0, 10),
         }),
       });
+      window.dispatchEvent(new Event("gb-rank-sync"));
       setLogged((prev) => new Set(prev).add(recipe.id));
     } catch {
       // ignore, button stays clickable to retry
@@ -68,7 +70,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
     : { lose_weight: "Weight Loss", gain_muscle: "Muscle Building", balanced: "Balanced" };
 
   const mealTypeLabels: Record<string, string> = lang === "fr"
-    ? { breakfast: "Petit-déj", lunch: "Déjeuner", dinner: "Dîner", snack: "Snack" }
+    ? { breakfast: "Petit-déj", lunch: "Déjeuner", dinner: "Dîner", snack: "Collation" }
     : { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 
   const mealTypeEmoji: Record<string, string> = {
@@ -124,7 +126,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
           { value: "breakfast", label: mealTypeLabels.breakfast, emoji: "🌅" },
           { value: "lunch", label: mealTypeLabels.lunch, emoji: "☀️" },
           { value: "dinner", label: mealTypeLabels.dinner, emoji: "🌙" },
-          { value: "snack", label: lang === "fr" ? "Snacks" : "Snacks", emoji: "🍪" },
+          { value: "snack", label: lang === "fr" ? "Collations" : "Snacks", emoji: "🍪" },
         ].map((f) => (
           <button
             key={f.value}
@@ -184,7 +186,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
                   className={`relative h-32 bg-gradient-to-br ${getRecipeVisual(recipe).gradient} flex items-center justify-center overflow-hidden group-hover:scale-110 transition-transform duration-500`}
                 >
                   <div className="absolute -bottom-6 -right-4 w-24 h-24 rounded-full blur-2xl opacity-50" style={{ background: getRecipeVisual(recipe).accent }} />
-                  <span className="relative text-4xl drop-shadow-lg">{getRecipeVisual(recipe).emoji}</span>
+                  <span className="relative text-4xl drop-shadow-lg"><Dish id={recipe.id} /></span>
                 </div>
                 <div className="p-4 bg-white/5">
                   <div className="flex items-center gap-2 mb-1">
@@ -223,7 +225,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
             <div className={`relative h-44 -mt-[52px] bg-gradient-to-br ${getRecipeVisual(selectedRecipe).gradient} flex items-center justify-center overflow-hidden`}>
               <div className="absolute -bottom-10 -right-6 w-40 h-40 rounded-full blur-3xl opacity-50" style={{ background: getRecipeVisual(selectedRecipe).accent }} />
               <div className="absolute -top-8 -left-8 w-32 h-32 rounded-full blur-3xl opacity-30 bg-white" />
-              <span className="relative text-7xl drop-shadow-2xl">{getRecipeVisual(selectedRecipe).emoji}</span>
+              <span className="relative text-6xl drop-shadow-2xl"><Dish id={selectedRecipe.id} /></span>
               <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/30 to-transparent" />
               <div className="absolute bottom-4 left-4 right-4">
                 <div className="flex items-center gap-2 mb-2">
@@ -337,7 +339,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
                 className={`absolute inset-0 bg-gradient-to-br ${getRecipeVisual(recipe).gradient} flex items-center justify-center overflow-hidden group-hover:scale-110 transition-transform duration-500`}
               >
                 <div className="absolute -bottom-8 -right-6 w-32 h-32 rounded-full blur-3xl opacity-50" style={{ background: getRecipeVisual(recipe).accent }} />
-                <span className="relative text-5xl drop-shadow-lg">{getRecipeVisual(recipe).emoji}</span>
+                <span className="relative text-5xl drop-shadow-lg"><Dish id={recipe.id} /></span>
               </div>
               <div className="absolute inset-0 bg-gradient-to-t from-gray-900/90 to-transparent" />
               <div className="absolute top-3 left-3 flex items-center gap-2">

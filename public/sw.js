@@ -1,4 +1,4 @@
-const CACHE = "go-beyond-v3"; // bumping this forces old cached versions to be purged
+const CACHE = "go-beyond-arcade-v5"; // bumping this forces old cached versions to be purged
 const CORE_ASSETS = ["/", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -52,4 +52,24 @@ self.addEventListener("fetch", (event) => {
       return cached || fetchPromise;
     })
   );
+});
+
+self.addEventListener("push",event=>{
+ const {id,body}=event.data.json();
+ event.waitUntil((async()=>{
+   await self.registration.showNotification("GO BEYOND",{body,icon:"/icons/arcade-192.png",tag:"gb-robot",data:{id,body}});
+   for(const client of await self.clients.matchAll({type:"window"})){
+     if(client.visibilityState==="visible")client.postMessage({type:"gb-reminder",body});
+   }
+ })());
+});
+self.addEventListener("notificationclick",event=>{
+ event.notification.close();
+ const {id,body}=event.notification.data;
+ event.waitUntil((async()=>{
+   const pages=await self.clients.matchAll({type:"window"});
+   const page=pages.find(c=>new URL(c.url).pathname==="/");
+   if(page){await page.focus();page.postMessage({type:"gb-reminder",body});return;}
+   await self.clients.openWindow("/?robot="+id);
+ })());
 });

@@ -70,7 +70,7 @@ export default function ActivityCalendar({ profileId }: Props) {
   };
 
   return (
-    <div className="glass px-4 py-3 rounded-2xl w-full">
+    <div className="bit-calendar glass px-4 py-3 rounded-2xl w-full">
       <div className="flex items-center justify-between mb-2.5">
         <button onClick={() => goMonth(-1)} className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 active:scale-90 transition-all text-sm">
           ‹
@@ -96,7 +96,7 @@ export default function ActivityCalendar({ profileId }: Props) {
             <div
               key={i}
               title={dateKey}
-              className={`aspect-square rounded-md ${status ? STATUS_COLOR[status] : "bg-white/[0.06]"} ${isToday ? "ring-1 ring-white/70" : ""}`}
+              className={`bit-day aspect-square rounded-md ${status ? STATUS_COLOR[status] : "bg-white/[0.06]"} ${isToday ? "ring-1 ring-white/70" : ""}`}
             />
           );
         })}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import Dish from "./Dish";
 import ModalPortal from "./ModalPortal";
 import { recipes as allRecipes, type Recipe } from "@/lib/nutrition";
 import { getRecipeVisual } from "@/lib/recipe-visuals";
@@ -100,7 +101,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
   };
 
   const mealTypeLabels: Record<string, string> = lang === "fr"
-    ? { breakfast: "Petit-déj", lunch: "Déjeuner", dinner: "Dîner", snack: "Snack" }
+    ? { breakfast: "Petit-déj", lunch: "Déjeuner", dinner: "Dîner", snack: "Collation" }
     : { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 
   const PLAN_NAME_EN: Record<string, string> = {
@@ -138,7 +139,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
               <span className="text-2xl">{goalInfo.emoji}</span>
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Plan Alimentaire" : "Meal Planner"}</h2>
+              <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Plan alimentaire" : "Meal Planner"}</h2>
               <p className="text-gray-400 text-sm">
                 {profile.dailyCalorieTarget || 2000} kcal/{lang === "fr" ? "jour" : "day"} • {goalInfo.label}
               </p>
@@ -265,7 +266,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
                                 className="w-full flex items-center justify-between px-4 py-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors text-left active:scale-[0.98]"
                               >
                                 <span className="text-sm text-gray-300 flex items-center gap-2">
-                                  {matchedRecipe && <span>{getRecipeVisual(matchedRecipe).emoji}</span>}
+                                  {matchedRecipe && <span><Dish id={matchedRecipe.id} /></span>}
                                   {matchedRecipe ? matchedRecipe.name : item.foodName}
                                 </span>
                                 <div className="flex items-center gap-3 text-xs">
@@ -303,7 +304,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
             </div>
             <div className={`relative h-44 -mt-[52px] bg-gradient-to-br ${getRecipeVisual(selectedRecipe).gradient} flex items-center justify-center overflow-hidden`}>
               <div className="absolute -bottom-10 -right-6 w-40 h-40 rounded-full blur-3xl opacity-50" style={{ background: getRecipeVisual(selectedRecipe).accent }} />
-              <span className="relative text-7xl drop-shadow-2xl">{getRecipeVisual(selectedRecipe).emoji}</span>
+              <span className="relative text-6xl drop-shadow-2xl"><Dish id={selectedRecipe.id} /></span>
               <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/30 to-transparent" />
               <div className="absolute bottom-4 left-4 right-4">
                 <h3 className="text-2xl font-bold text-white">{selectedRecipe.name}</h3>
@@ -326,6 +327,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
                       logDate: new Date().toISOString().slice(0, 10),
                     }),
                   });
+      window.dispatchEvent(new Event("gb-rank-sync"));
                   setSelectedRecipe(null);
                 }}
                 className="w-full mb-5 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg shadow-primary-500/25 active:scale-[0.98] transition-all"

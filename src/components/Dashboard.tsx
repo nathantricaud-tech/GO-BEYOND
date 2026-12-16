@@ -1,4 +1,7 @@
 "use client";
+import {HomeBadge} from "./RankCinema";
+import {RobotReminders} from "./RobotReminders";
+import { Pixel } from "./Pixels";
 
 import { useState, useEffect, useCallback } from "react";
 import { calculateBMI, getMacroTargets } from "@/lib/nutrition";
@@ -133,19 +136,19 @@ export default function Dashboard({ profile }: { profile: Profile }) {
   return (
     <div className="space-y-5 animate-fade-in">
       {/* Welcome */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600/30 via-primary-500/20 to-teal-600/10 p-6 border border-primary-500/20">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+      <div className="gb-ridge relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600/30 via-primary-500/20 to-teal-600/10 p-6 border border-primary-500/20">
+        <div className="bit-sky absolute top-0 right-0 w-64 h-64 bg-primary-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
         <div className="relative">
           <div className="min-w-0">
             <p className="text-primary-300/80 text-sm font-medium">{getGreeting()}</p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1 truncate">{profile.name} <span className="inline-block animate-bounce-subtle">👋</span></h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1 truncate">{profile.name} <span className="inline-block animate-bounce-subtle"><Pixel name="bot" size={30}/></span></h2>
             <p className="text-gray-300 mt-2 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-primary-400 animate-pulse" />
               <span className="text-gradient font-semibold">{remaining > 0 ? remaining : 0}</span> kcal {lang === "fr" ? "restantes" : "remaining"}
             </p>
-            <div className="glass px-4 py-2.5 rounded-2xl flex items-center gap-2 w-fit mt-3">
+            <div className="flex flex-wrap gap-2 items-center mt-3"><HomeBadge profileId={profile.id}/><div className="glass px-4 py-2.5 rounded-2xl flex items-center gap-2 w-fit">
               <span className="text-xl">{goalEmoji}</span>
-              <span className="text-sm font-medium text-white">{goalLabel}</span>
+              <span className="text-sm font-medium text-white">{goalLabel}</span></div>
             </div>
           </div>
           <div className="mt-4">
@@ -155,22 +158,22 @@ export default function Dashboard({ profile }: { profile: Profile }) {
       </div>
 
       {/* Quick Stats Row */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="bit-stats grid grid-cols-3 gap-3">
         {/* Today's Workouts */}
         <div className="glass rounded-2xl p-4 text-center card-hover">
-          <div className="w-10 h-10 mx-auto rounded-xl bg-orange-500/20 flex items-center justify-center mb-2"><span className="text-xl">🏋️</span></div>
+          <div className="w-10 h-10 mx-auto rounded-xl bg-orange-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="training"/></span></div>
           <span className="text-2xl font-bold text-orange-400">{todayWorkouts.length}</span>
           <p className="text-xs text-gray-500 mt-0.5">{lang === "fr" ? "Exercices" : "Exercises"}</p>
         </div>
         {/* Calories Burned */}
         <div className="glass rounded-2xl p-4 text-center card-hover">
-          <div className="w-10 h-10 mx-auto rounded-xl bg-red-500/20 flex items-center justify-center mb-2"><span className="text-xl">🔥</span></div>
+          <div className="w-10 h-10 mx-auto rounded-xl bg-red-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="fire"/></span></div>
           <span className="text-2xl font-bold text-red-400">{totalBurned}</span>
           <p className="text-xs text-gray-500 mt-0.5">kcal {lang === "fr" ? "brûlées" : "burned"}</p>
         </div>
         {/* Workout Minutes */}
         <div className="glass rounded-2xl p-4 text-center card-hover">
-          <div className="w-10 h-10 mx-auto rounded-xl bg-blue-500/20 flex items-center justify-center mb-2"><span className="text-xl">⏱️</span></div>
+          <div className="w-10 h-10 mx-auto rounded-xl bg-blue-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="timer"/></span></div>
           <span className="text-2xl font-bold text-blue-400">{totalWorkoutMins}</span>
           <p className="text-xs text-gray-500 mt-0.5">min {lang === "fr" ? "d’entraînement" : "trained"}</p>
         </div>
@@ -200,7 +203,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
         {/* Water Tracker */}
         <div className="glass rounded-3xl p-6 card-hover">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-4">
-            <span className="w-6 h-6 rounded-lg bg-blue-500/20 flex items-center justify-center text-sm">💧</span>
+            <span className="w-6 h-6 rounded-lg bg-blue-500/20 flex items-center justify-center text-sm"><Pixel name="drop" size={18}/></span>
             {lang === "fr" ? "Suivi de l’Eau" : "Water Tracker"}
           </h3>
           <div className="flex items-center justify-center gap-4 mb-4">
@@ -224,7 +227,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
         {/* Body Stats */}
         <div className="glass rounded-3xl p-6 card-hover">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-4">
-            <span className="w-6 h-6 rounded-lg bg-purple-500/20 flex items-center justify-center text-sm">📊</span>
+            <span className="w-6 h-6 rounded-lg bg-purple-500/20 flex items-center justify-center text-sm"><Pixel name="progress" size={18}/></span>
             {lang === "fr" ? "Tes Stats" : "Your Stats"}
           </h3>
           <div className="space-y-2.5">
@@ -249,7 +252,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
       {/* Macros */}
       <div className="glass rounded-3xl p-6 card-hover">
         <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-5">
-          <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500/20 to-pink-500/20 flex items-center justify-center text-sm">🎯</span>
+          <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500/20 to-pink-500/20 flex items-center justify-center text-sm"><Pixel name="dots" size={18}/></span>
           {lang === "fr" ? "Macros du Jour" : "Today’s Macros"}
         </h3>
         <div className="grid grid-cols-3 gap-4">
@@ -276,14 +279,14 @@ export default function Dashboard({ profile }: { profile: Profile }) {
       {todayWorkouts.length > 0 && (
         <div className="glass rounded-3xl p-6">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-4">
-            <span className="w-6 h-6 rounded-lg bg-orange-500/20 flex items-center justify-center text-sm">💪</span>
+            <span className="w-6 h-6 rounded-lg bg-orange-500/20 flex items-center justify-center text-sm"><Pixel name="training" size={18}/></span>
             {lang === "fr" ? "Entraînement du Jour" : "Today’s Training"}
           </h3>
           <div className="space-y-2">
             {todayWorkouts.map(w => (
               <div key={w.id} className="flex items-center justify-between px-4 py-3 bg-white/5 rounded-xl group">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-lg">🏋️</span>
+                  <span className="text-lg"><Pixel name="training"/></span>
                   <span className="text-sm text-gray-300 truncate">{w.exerciseName}</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-gray-500 flex-shrink-0">
@@ -302,6 +305,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
           </div>
         </div>
       )}
+      <RobotReminders profileId={profile.id}/>
     </div>
   );
 }

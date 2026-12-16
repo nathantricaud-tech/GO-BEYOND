@@ -1,0 +1,24 @@
+.gb-play{
+ position:fixed;z-index:42;right:13px;width:62px;height:64px;touch-action:none;user-select:none;-webkit-touch-callout:none;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:grab;
+ font:14px var(--bits);background:#38205d;color:#fff4af;border-radius:9px;
+ border:3px solid #fff4ad;box-shadow:0 0 0 3px #37164c,0 6px 0 2px #150922,0 0 24px #ffcd5688;
+ transition:transform .23s ease-out,width .2s,top .2s;
+}
+.gb-play[data-left=true]{right:auto;left:13px}
+.gb-play[data-fold=true]{right:0;width:38px;height:52px;border-right:none;border-radius:7px 0 0 7px}
+.gb-play[data-fold=true][data-left=true]{left:0;right:auto;border-right:3px solid #fff4ad;border-left:none;border-radius:0 7px 7px 0}
+.gb-play:active{cursor:grabbing}
+.gb-current {display:inline-flex;align-items:center;font:16px var(--bits);color:#fff1c6;background:#221636;border:2px solid;padding:8px;box-shadow:0 3px #15102a}
+.gb-movie{margin:auto;padding:0;width:min(88vw,75dvh,460px);background:#170d32;border:3px solid #ffdc84;border-radius:6px;color:white;overflow:hidden}
+.gb-movie::backdrop{background:#0d0722e6}
+.gb-movie canvas {display:block;width:100%;image-rendering:pixelated}
+.gb-movie button{position:absolute;bottom:7px;right:8px;padding:8px 13px;background:#30144c;color:#fff7d3;font:15px var(--bits);border:1px solid #ffebaf}
+.gb-toast{position:fixed;z-index:48;bottom:calc(100px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;left:50%;transform:translateX(-50%);width:min(88vw,410px);text-align:left}
+.gb-wave{display:inline-block;flex-shrink:0;filter:drop-shadow(0 3px 1px #21153b)}
+.gb-bubble{font:16px/1.35 var(--bits);border:2px solid #f7d284;color:#fff1cd;background:#291746;padding:12px;box-shadow:0 4px #0e0920}
+@media(prefers-reduced-motion:no-preference){
+ .gb-wave,.gb-play[data-fold=false] .bit{animation:gb-hello 3.2s steps(6) infinite}
+ .gb-bubble{animation:gb-pop .3s steps(5)}
+ @keyframes gb-hello {0%,30%,100%{transform:none}9%{transform:translateY(-5px) rotate(9deg)}18%{transform:translateY(-2px) rotate(-8deg)}}
+}

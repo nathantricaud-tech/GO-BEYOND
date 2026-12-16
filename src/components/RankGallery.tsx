@@ -1,4 +1,5 @@
 "use client";
+import { Pixel } from "./Pixels";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import ExerciseAnimation from "./ExerciseAnimation";
@@ -81,43 +82,11 @@ function useCountUp(value: number, duration = 900) {
   return display;
 }
 
-function ConfettiBurst({ color }: { color: string }) {
-  const pieces = Array.from({ length: 24 });
-  return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {pieces.map((_, i) => {
-        const angle = (i / pieces.length) * 360;
-        const distance = 60 + Math.random() * 60;
-        const dx = Math.cos((angle * Math.PI) / 180) * distance;
-        const dy = Math.sin((angle * Math.PI) / 180) * distance;
-        const delay = Math.random() * 0.15;
-        const size = 5 + Math.random() * 5;
-        return (
-          <span
-            key={i}
-            className="absolute left-1/2 top-1/2 rounded-sm confetti-piece"
-            style={{
-              width: size,
-              height: size,
-              background: i % 3 === 0 ? color : i % 3 === 1 ? "#f2b705" : "#ffffff",
-              // @ts-expect-error CSS custom properties for keyframe target position
-              "--dx": `${dx}px`,
-              "--dy": `${dy}px`,
-              animationDelay: `${delay}s`,
-            }}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
 export function RankSection({ profileId }: { profileId: number }) {
   const { lang } = useLang();
   const [data, setData] = useState<RankData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [celebrate, setCelebrate] = useState(false);
   const [completingQuest, setCompletingQuest] = useState(false);
   const animatedPoints = useCountUp(data?.points ?? 0, 1100);
 
@@ -131,13 +100,7 @@ export function RankSection({ profileId }: { profileId: number }) {
       .then((d) => {
         setData(d);
         setLoadError(false);
-        const storageKey = `gb_last_rank_${profileId}`;
-        const lastSeen = typeof window !== "undefined" ? localStorage.getItem(storageKey) : null;
-        if (lastSeen !== null && parseInt(lastSeen) < d.rankIndex) {
-          setCelebrate(true);
-          setTimeout(() => setCelebrate(false), 2600);
-        }
-        if (typeof window !== "undefined") localStorage.setItem(storageKey, String(d.rankIndex));
+        window.dispatchEvent(new Event("gb-rank-sync"));
         return d as RankData;
       });
   }, [profileId]);
@@ -272,33 +235,21 @@ export function RankSection({ profileId }: { profileId: number }) {
 
   return (
     <div className="space-y-5">
-      {celebrate && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center pointer-events-none">
-          <div className="relative">
-            <ConfettiBurst color={data.rank.color} />
-            <div className="glass-strong rounded-3xl px-8 py-6 text-center animate-scale-in">
-              <p className="text-4xl mb-1">{data.rank.emoji}</p>
-              <p className="text-lg font-bold" style={{ color: data.rank.color }}>{lang === "fr" ? "Nouveau rang" : "New rank"} : {lang === "fr" ? data.rank.name : (RANK_NAME_EN[data.rank.key] || data.rank.name)} !</p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Current rank badge, big and central */}
-      <div className="animate-fade-in glass-strong rounded-3xl p-6 text-center relative overflow-hidden">
+      <div className="bit-rank animate-fade-in glass-strong rounded-3xl p-6 text-center relative overflow-hidden">
         <div
           className="absolute inset-0 opacity-20 rank-bg-shift"
           style={{ background: `radial-gradient(circle at 50% 0%, ${data.rank.color}, transparent 70%)` }}
         />
         <div className="relative">
           <div
-            className="w-32 h-32 mx-auto rounded-3xl flex items-center justify-center text-7xl mb-4 rank-badge-float"
+            className="w-32 h-32 mx-auto rounded-3xl flex items-center justify-center text-7xl mb-4 rank-badge-float bit-badge"
             style={{ background: `${data.rank.color}22`, border: `1px solid ${data.rank.color}55`, boxShadow: `0 0 40px ${data.rank.color}44` }}
           >
-            {data.rank.emoji}
+            <span className="bit-crown"><Pixel name="rank" size={32}/></span>{data.rank.emoji}
           </div>
           <p className="text-3xl font-extrabold tracking-wide" style={{ color: data.rank.color }}>{lang === "fr" ? data.rank.name : (RANK_NAME_EN[data.rank.key] || data.rank.name)}</p>
-          <p className="text-gray-400 text-sm mt-1">{animatedPoints} points d&apos;assiduité</p>
+          <p className="text-gray-400 text-sm mt-1">{animatedPoints} {lang === "fr" ? "points d’assiduité" : "consistency points"}</p>
 
           {data.nextRank ? (
             <div className="mt-5">
@@ -312,7 +263,7 @@ export function RankSection({ profileId }: { profileId: number }) {
                   style={{ width: `${data.progressPct}%`, background: `linear-gradient(90deg, ${data.rank.color}, ${data.nextRank.color})` }}
                 />
               </div>
-              <p className="text-[11px] text-gray-500 mt-1.5">{data.pointsIntoRank} / {data.pointsForNextRank} pts vers le rang suivant</p>
+              <p className="text-[11px] text-gray-500 mt-1.5">{data.pointsIntoRank} / {data.pointsForNextRank} {lang === "fr" ? "pts vers le rang suivant" : "pts toward the next rank"}</p>
             </div>
           ) : (
             <p className="mt-4 text-sm font-medium" style={{ color: data.rank.color }}>
@@ -353,6 +304,7 @@ export function RankSection({ profileId }: { profileId: number }) {
         </div>
         <div className="flex items-center gap-4">
           <ExerciseAnimation
+            id={data.todaysQuest.id}
             emoji={data.todaysQuest.emoji}
             category={data.todaysQuest.category}
             animationType={inferAnimationType({ name: data.todaysQuest.name, category: data.todaysQuest.category } as any)}

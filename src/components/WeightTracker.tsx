@@ -1,4 +1,5 @@
 "use client";
+import { Pixel } from "./Pixels";
 
 import { useState, useEffect, useCallback } from "react";
 import { useLang } from "@/lib/i18n";
@@ -109,16 +110,16 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-600/20 via-emerald-600/10 to-green-600/20 p-6 border border-white/10">
+      <div className="bit-horizon relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-600/20 via-emerald-600/10 to-green-600/20 p-6 border border-white/10">
         <div className="absolute top-0 right-0 w-40 h-40 bg-teal-500/20 rounded-full blur-3xl" />
         <div className="absolute bottom-0 left-0 w-32 h-32 bg-emerald-500/20 rounded-full blur-3xl" />
         <div className="relative">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-teal-500/30">
-              <span className="text-2xl">📊</span>
+              <span className="text-2xl"><Pixel name="progress" size={28}/></span>
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Suivi du Poids" : "Weight Tracker"}</h2>
+              <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Suivi du poids" : "Weight Tracker"}</h2>
               <p className="text-teal-300/80 text-sm">{lang === "fr" ? "Suis ta progression dans le temps" : "Track your progress over time"}</p>
             </div>
           </div>
@@ -129,7 +130,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="glass rounded-2xl p-5 text-center card-hover">
           <div className="w-12 h-12 mx-auto rounded-xl bg-white/5 flex items-center justify-center mb-3">
-            <span className="text-2xl">⚖️</span>
+            <span className="text-2xl"><Pixel name="weight" size={28}/></span>
           </div>
           <span className="text-2xl font-bold text-white">{latestWeight}</span>
           <p className="text-xs text-gray-500 mt-1">{lang === "fr" ? "Actuel" : "Current"} (kg)</p>

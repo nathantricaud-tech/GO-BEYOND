@@ -1,75 +1,63 @@
-"use client";
-
-interface ExerciseAnimationProps {
-  emoji: string;
-  category: string;
-  animationType?: string;
-  size?: number;
-}
-
-const categoryGradients: Record<string, string> = {
-  strength: "from-orange-500/20 to-red-500/10",
-  calisthenics: "from-blue-500/20 to-cyan-500/10",
-  cardio: "from-red-500/20 to-pink-500/10",
-  hiit: "from-amber-500/20 to-orange-500/10",
-  flexibility: "from-purple-500/20 to-indigo-500/10",
+const poses: Record<string, [number, number, string, string]> = {
+  c1: [6, 11, "M8 13L16 16L26 21M9 14V21H6", "M3 23H29"],
+  c5: [6, 11, "M8 13L16 16L26 21M9 14V21H6", "M3 23H29"],
+  c4: [6, 6, "M8 8L16 14L26 23M9 9V16H6", "M3 23V16H11V23"],
+  c2: [5, 17, "M8 18H20L25 20V26M10 17V8", "M3 21H21M5 8H16M5 6V10M16 6V10"],
+  c3: [16, 10, "M16 14V22M16 15L5 12M16 15L27 12M10 26L16 22L22 26", "M3 10V14M29 10V14"],
+  b1: [16, 10, "M16 14V21L13 27M16 21L19 27M6 5L8 13L16 15L24 13L26 5", "M3 4H29"],
+  b3: [16, 10, "M16 14V21L13 27M16 21L19 27M6 5L8 13L16 15L24 13L26 5", "M3 4H29"],
+  b2: [8, 9, "M10 11L19 16L16 21L18 27M11 12V20", "M6 21H15M6 19V23M15 19V23"],
+  b4: [8, 13, "M3 12L11 16L18 18L28 13", "M3 23H29"],
+  b5: [7, 17, "M9 18L17 21L27 25M10 18L12 8", "M6 7H20"],
+  l1: [14, 7, "M13 10L10 19H21V26H25M13 12H24", "M5 28H28"],
+  l2: [14, 7, "M13 10L10 19H21V26H25M13 12H24", "M5 28H28"],
+  l8: [14, 7, "M13 10L10 19H21V26H25M13 12H24", "M5 28H28"],
+  l3: [15, 6, "M15 10V17L8 25H3M15 17H24V25H28M10 16L15 12L20 16", "M3 28H29"],
+  l4: [15, 6, "M15 10V17L8 25H3M15 17H24V25H28M10 16L15 12L20 16", "M3 28H29"],
+  l5: [9, 7, "M11 10L19 16L16 21L18 26M11 11V22", "M5 23H21M5 20V26M21 20V26"],
+  l6: [5, 12, "M7 15L13 23L18 14L25 11M8 17L13 19", "M3 18L9 26H18M22 6L29 16"],
+  l7: [15, 5, "M15 9V18L17 24L21 26M10 14L15 11L20 14", "M17 28H27"],
+  l9: [5, 22, "M8 22L18 15L22 12L26 23H29M9 23H15", "M3 26H29"],
+  l10: [13, 5, "M13 9V16L8 26M13 16H21V21M8 15L13 11L18 13", "M16 28V23H29"],
+  ca7: [13, 5, "M13 9V16L8 26M13 16H21V21M8 15L13 11L18 13", "M16 28V23H29"],
+  s1: [16, 10, "M16 14V21M12 27L16 21L20 27M8 5V15H24V5", "M4 4H28M4 2V7M28 2V7"],
+  s2: [16, 6, "M16 10V20M12 27L16 20L20 27M5 12H27", "M3 9V15M29 9V15"],
+  s3: [7, 16, "M3 24L11 13L16 7L28 24", "M2 27H30"],
+  f1: [7, 16, "M3 24L11 13L16 7L28 24", "M2 27H30"],
+  a1: [14, 6, "M14 10V20L11 27M14 20L17 27M14 12L18 18L23 11", "M20 9L26 13M19 11L21 7M25 15L27 11"],
+  a3: [14, 6, "M14 10V20L11 27M14 20L17 27M14 12L18 18L23 11", "M20 9L26 13M19 11L21 7M25 15L27 11"],
+  a2: [12, 8, "M12 12V20L21 21L28 26M12 13L7 15V19", "M3 20H9V27"],
+  co1: [6, 14, "M8 16L17 18L28 21M9 16V22H4", "M3 25H29"],
+  co2: [7, 10, "M9 13L14 23L21 14L27 23M10 15L16 14", "M3 26H29"],
+  co3: [7, 10, "M9 13L14 23L21 14L27 23M10 15L16 14", "M3 26H29"],
+  co4: [5, 21, "M8 22H18L23 7M10 23H15", "M3 26H29"],
+  co5: [6, 10, "M8 13L18 15L28 22M18 15L12 20L19 23M9 14V23", "M4 26H29"],
+  co6: [6, 18, "M9 21L17 22L21 13L28 16M17 22L27 8M10 20L7 9", "M3 26H29"],
+  co7: [6, 18, "M9 21L17 22L21 13L28 16M17 22L27 8M10 20L7 9", "M3 26H29"],
+  ca1: [18, 5, "M17 9L14 17L9 22L4 18M14 17L21 20L24 27M9 15L12 10L20 14L25 9", "M3 27H13"],
+  ca6: [18, 5, "M17 9L14 17L9 22L4 18M14 17L21 20L24 27M9 15L12 10L20 14L25 9", "M3 27H13"],
+  h3: [18, 5, "M17 9L14 17L9 22L4 18M14 17L21 20L24 27M9 15L12 10L20 14L25 9", "M3 27H13"],
+  ca2: [19, 5, "M17 8L11 14L17 19L15 23M16 9L23 14H26", "M3 22a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M19 22a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M8 22L12 15H21L24 22"],
+  ca3: [16, 7, "M16 11V19L12 24M16 19L20 24M6 16L16 12L26 16", "M6 16C0 33 32 33 26 16"],
+  ca4: [12, 13, "M3 18H23L29 15M15 17L20 8L26 11", "M3 23L7 21L11 23L15 21L19 23L23 21L27 23"],
+  ca5: [11, 9, "M12 12L9 21H17L22 15L27 23M12 14L22 13", "M4 25H28M22 13L28 10"],
+  h1: [16, 8, "M16 12V18L10 22L13 25M16 18L22 22L19 25M7 4L16 14L25 4", "M9 29H23"],
+  h2: [16, 8, "M16 12V18L10 22L13 25M16 18L22 22L19 25M7 4L16 14L25 4", "M9 29H23"],
+  h4: [13, 5, "M13 9L12 15L20 14V19M13 11L22 8", "M17 28V21H29V28"],
+  h5: [7, 7, "M7 11L9 18L4 26M9 18L14 24M7 12L14 14", "M14 14Q18 7 21 15T29 16M14 19Q18 12 21 20T29 21"],
+  f2: [14, 10, "M12 13L7 23H27M12 14L23 20", "M3 26H29"],
+  f3: [7, 13, "M9 16L17 20L28 22M9 16L5 24", "M13 24a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"],
 };
 
-const categoryBorder: Record<string, string> = {
-  strength: "border-orange-500/20",
-  calisthenics: "border-blue-500/20",
-  cardio: "border-red-500/20",
-  hiit: "border-amber-500/20",
-  flexibility: "border-purple-500/20",
-};
-
-const categoryStroke: Record<string, string> = {
-  strength: "#fb923c",
-  calisthenics: "#38bdf8",
-  cardio: "#f87171",
-  hiit: "#fbbf24",
-  flexibility: "#a78bfa",
-};
-
-/**
- * A minimal animated stick-figure that actually performs the movement in a
- * loop, so the user can see *how* to do the exercise rather than just an
- * emoji. Deliberately simple (no external assets, no video) so it stays
- * lightweight and instant on mobile.
- */
-export default function ExerciseAnimation({ emoji, category, animationType = "squat", size = 56 }: ExerciseAnimationProps) {
-  const gradient = categoryGradients[category] || "from-gray-500/20 to-gray-600/10";
-  const border = categoryBorder[category] || "border-gray-500/20";
-  const stroke = categoryStroke[category] || "#9ca3af";
-  const isBig = size >= 90;
-
-  return (
-    <div
-      className={`relative rounded-2xl bg-gradient-to-br ${gradient} border ${border} flex items-center justify-center flex-shrink-0 overflow-hidden`}
-      style={{ width: size, height: size }}
-    >
-      {isBig ? (
-        <StickFigure type={animationType} color={stroke} />
-      ) : (
-        <span style={{ fontSize: size * 0.45 }}>{emoji}</span>
-      )}
-      {isBig && <span className="absolute bottom-1.5 right-1.5 text-base opacity-70">{emoji}</span>}
-    </div>
-  );
-}
-
-function StickFigure({ type, color }: { type: string; color: string }) {
-  const cls = `figure-${type}`;
-  return (
-    <svg viewBox="0 0 100 100" width="72%" height="72%" className={cls}>
-      <g stroke={color} strokeWidth="4" strokeLinecap="round" fill="none">
-        <circle className="fig-head" cx="50" cy="20" r="8" fill={color} stroke="none" />
-        <line className="fig-spine" x1="50" y1="28" x2="50" y2="55" />
-        <line className="fig-armL" x1="50" y1="35" x2="32" y2="45" />
-        <line className="fig-armR" x1="50" y1="35" x2="68" y2="45" />
-        <line className="fig-legL" x1="50" y1="55" x2="35" y2="80" />
-        <line className="fig-legR" x1="50" y1="55" x2="65" y2="80" />
-      </g>
-    </svg>
-  );
+export default function ExerciseAnimation({ id, size = 56, emoji }: {
+  id?: string; emoji: string; category: string; size?: number; animationType?: string;
+}) {
+  const pose = id && poses[id];
+  return <div aria-hidden className="shrink-0 rounded-xl bg-violet-950/75 border border-purple-300/30 flex items-center justify-center" style={{width:size,height:size}}>
+    {pose ? <svg viewBox="0 0 32 32" width="92%" height="92%" data-pose={size > 90 ? id : undefined} className={size > 90 ? "gb-symbol gb-pose" : "gb-symbol"} fill="none" strokeLinecap="square" strokeLinejoin="round">
+      <path d={pose[3]} stroke="#ffba74" strokeWidth="2" />
+      <path className="gb-limbs" d={pose[2]} stroke="#8efac9" strokeWidth="2.8" />
+      <rect x={pose[0]-2.75} y={pose[1]-2.75} width="5.5" height="5.5" rx="1" fill="#ffefc2" />
+    </svg> : emoji}
+  </div>;
 }

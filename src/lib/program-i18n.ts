@@ -16,14 +16,14 @@ interface ProgramTranslation {
 
 export const PROGRAM_FR: Record<string, ProgramTranslation> = {
   p1: {
-    name: "Corps Entier Débutant",
+    name: "Corps entier débutant",
     description: "Le programme idéal pour démarrer. 3 séances par semaine, corps entier à chaque séance. Construis une base de force solide.",
     duration: "8 semaines",
     days: { "Full Body A": "Corps Entier A", "Full Body B": "Corps Entier B", "Full Body C": "Corps Entier C" },
   },
   p2: {
     name: "Poussée / Tirage / Jambes",
-    description: "Le split classique de musculation. Chaque séance cible un schéma de mouvement pour une croissance musculaire optimale.",
+    description: "La répartition classique de musculation. Chaque séance cible un schéma de mouvement pour une croissance musculaire optimale.",
     duration: "12 semaines",
     days: {
       "Push (Chest, Shoulders, Triceps)": "Poussée (Pectoraux, Épaules, Triceps)",
@@ -69,8 +69,32 @@ export const PROGRAM_FR: Record<string, ProgramTranslation> = {
   },
 };
 
+const EN: Record<string, {name:string; description:string; sessions:string[]}> = {
+  hp1: {"name":"Home — No equipment","description":"Three full-body sessions each week, ideal for beginners and travel.","sessions":["Full body A","Full body B","Full body C"]},
+  hp2: {"name":"Home — HIIT","description":"Short, high-intensity cardio circuits without equipment.","sessions":["Cardio HIIT","Full-body HIIT"]},
+  hp3: {"name":"Home — Gentle strength","description":"Short, moderate sessions that pair well with walking.","sessions":["Gentle strength","Mobility and core","Light full body"]},
+  hp4: {"name":"Home — Chair and wall","description":"A gradual introduction to movement using a chair and a wall.","sessions":["Lower body and core","Upper body and core"]},
+  p6: {"name":"Full-body conditioning","description":"Light weights and higher repetitions for the whole body.","sessions":["Upper body","Lower body","Full-body circuit"]},
+  p7: {"name":"Pure strength","description":"Focus on the big three lifts with heavy loads, low reps and long rests.","sessions":["Squat","Bench press","Deadlift","Overhead press"]},
+  p8: {"name":"Calisthenics progression","description":"Build strength and control with bodyweight movements, from pull-ups to dips and diamond push-ups.","sessions":["Push","Pull","Legs","Core and skills"]},
+  p9: {"name":"Cardio endurance","description":"Develop endurance with a mix of running, cycling and intervals.","sessions":["Running","Cardio HIIT","Cycling and rowing","Brisk walk and core"]},
+  p10: {"name":"Core and stability","description":"Short sessions for core strength, posture and everyday stability.","sessions":["Planks","Abs and glutes","Dynamic stability"]},
+};
+const daysEN = Object.fromEntries(Object.entries(DAY_FR).map(([en,fr]) => [fr,en]));
+
 export function translateProgram(prog: WorkoutProgram, lang: Lang): WorkoutProgram {
-  if (lang !== "fr") return prog;
+  if (lang === "en") {
+    const en = EN[prog.id];
+    if (!en) return prog;
+    return {
+      ...prog, name: en.name, description: en.description,
+      duration: prog.duration.replace("semaines","weeks").replace("En continu","Ongoing"),
+      schedule: prog.schedule.map((item, i) => ({
+        ...item, name: en.sessions[i] ?? item.name,
+        day: daysEN[item.day] ?? item.day.replace("Jour ","Day ").replace("Séance ","Session "),
+      })),
+    };
+  }
   const tr = PROGRAM_FR[prog.id];
   if (!tr) return prog;
   return {

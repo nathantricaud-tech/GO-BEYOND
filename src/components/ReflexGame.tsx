@@ -1,4 +1,5 @@
 "use client";
+import { ArcadeTrack, Pixel } from "./Pixels";
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
@@ -44,7 +45,6 @@ function randomDotPosition() {
 export default function ReflexGame({ profileId }: { profileId: number }) {
   const { lang } = useLang();
   const [mounted, setMounted] = useState(false);
-  const [docked, setDocked] = useState(false); // starts tucked away so it doesn't get in the way on open
   const [open, setOpen] = useState(false);
   const [screen, setScreen] = useState<Screen>("picker");
   const [game, setGame] = useState<GameKey | null>(null);
@@ -60,9 +60,6 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
   const [results, setResults] = useState<RoundResult[]>([]);
   const [bestByGame, setBestByGame] = useState<Record<GameKey, BestScore | null>>({ colors: null, dots: null });
   const roundStartRef = useRef<number>(0);
-  const dragStartX = useRef<number | null>(null);
-  const dragDeltaX = useRef(0);
-  const [dragOffset, setDragOffset] = useState(0);
 
   useEffect(() => setMounted(true), []);
 
@@ -139,40 +136,6 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
     roundStartRef.current = performance.now();
   }, [screen, dotPos, results, finishGame]);
 
-  // --- swipe handling on the docked bubble ---
-  const onTouchStart = (e: React.TouchEvent) => {
-    dragStartX.current = e.touches[0].clientX;
-    dragDeltaX.current = 0;
-  };
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (dragStartX.current === null) return;
-    const delta = e.touches[0].clientX - dragStartX.current;
-    dragDeltaX.current = delta;
-    setDragOffset(Math.max(0, delta));
-  };
-  const onTouchEnd = () => {
-    if (dragDeltaX.current > 50) {
-      setDocked(false);
-    }
-    dragStartX.current = null;
-    setDragOffset(0);
-  };
-
-  const onTabTouchStart = (e: React.TouchEvent) => {
-    dragStartX.current = e.touches[0].clientX;
-    dragDeltaX.current = 0;
-  };
-  const onTabTouchMove = (e: React.TouchEvent) => {
-    if (dragStartX.current === null) return;
-    dragDeltaX.current = e.touches[0].clientX - dragStartX.current;
-  };
-  const onTabTouchEnd = () => {
-    if (dragDeltaX.current < -30) {
-      setDocked(true);
-    }
-    dragStartX.current = null;
-  };
-
   if (!mounted) return null;
 
   const closeGame = () => {
@@ -203,46 +166,20 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
     return lang === "fr" ? "Frappe la Cible" : "Hit the Target";
   };
 
-  const gameEmoji = (g: GameKey) => (g === "colors" ? "⚡" : "🎯");
+  const gameEmoji = (g: GameKey) => <Pixel name={g} size={34}/>;
 
   return createPortal(
     <>
-      {/* Docked floating bubble */}
-      {docked && (
-        <button
-          onClick={() => setOpen(true)}
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-          style={{ transform: `translateX(${dragOffset}px)`, transition: dragOffset ? "none" : "transform 0.3s ease" }}
-          className="fixed bottom-36 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-red-500 via-blue-500 to-yellow-400 shadow-lg shadow-black/40 flex items-center justify-center text-2xl active:scale-90 transition-transform"
-          aria-label={lang === "fr" ? "Ouvrir les mini-jeux" : "Open mini-games"}
-        >
-          🎮
-        </button>
-      )}
-
-      {/* Edge tab to bring it back */}
-      {!docked && (
-        <div
-          onClick={() => setDocked(true)}
-          onTouchStart={onTabTouchStart}
-          onTouchMove={onTabTouchMove}
-          onTouchEnd={onTabTouchEnd}
-          className="fixed bottom-36 right-0 z-40 w-4 h-12 rounded-l-full bg-gradient-to-br from-red-500 via-blue-500 to-yellow-400 opacity-60 active:opacity-90 transition-opacity"
-          aria-label={lang === "fr" ? "Ramener les mini-jeux" : "Bring the mini-games back"}
-        />
-      )}
-
+      {!open && <GameDock key={profileId} profileId={profileId} launch={() => setOpen(true)} />}
       {/* Game modal */}
       {open && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={closeGame}>
-          <div className="glass-strong rounded-3xl w-full max-w-sm max-h-[85dvh] overflow-y-auto p-6 relative" onClick={(e) => e.stopPropagation()}>
+          <div className="bit-arcade glass-strong rounded-3xl w-full max-w-sm max-h-[85dvh] overflow-y-auto p-6 relative" onClick={(e) => e.stopPropagation()}>
             <button onClick={closeGame} className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-gray-300 z-10">✕</button>
 
             {screen === "picker" && (
               <div className="pt-4">
-                <p className="text-3xl text-center mb-1">🎮</p>
+                <ArcadeTrack total={ROUNDS} />
                 <h3 className="text-xl font-bold text-white text-center mb-5">{lang === "fr" ? "Mini-Jeux" : "Mini-Games"}</h3>
                 <div className="space-y-3">
                   {(["colors", "dots"] as GameKey[]).map((g) => (
@@ -303,18 +240,20 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
             {screen === "playing" && game === "colors" && current && (
               <div className="text-center pt-4 flex flex-col min-h-[55vh]">
                 <p className="text-xs text-gray-500 mb-4">{lang === "fr" ? "Manche" : "Round"} {round + 1} / {ROUNDS}</p>
+                <ArcadeTrack total={ROUNDS} step={round} />
                 <div className="flex justify-center mb-8">
                   <div
-                    className="w-32 h-32 rounded-full shadow-lg transition-colors duration-150"
+                    key={round} role="img" aria-label={COLORS.find(c => c.key === current.key)?.[lang === "fr" ? "label_fr" : "label_en"]}
+                    className="gb-target bit-orb w-32 h-32 rounded-full shadow-lg"
                     style={{ background: current.bg, boxShadow: `0 0 40px ${current.bg}66` }}
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-3 mt-auto pb-1">
+                <div className="bit-keys grid grid-cols-3 gap-3 mt-auto pb-1">
                   {COLORS.map((c) => (
                     <button
                       key={c.key}
                       onClick={() => handleColorAnswer(c.key)}
-                      className={`h-16 rounded-2xl font-bold text-white transition-transform active:scale-90 ${wrongFlash === c.key ? "ring-4 ring-white/80" : ""}`}
+                      className={`h-16 rounded-2xl font-bold text-white transition-transform active:scale-90 ${wrongFlash === c.key ? "gb-wrong ring-4 ring-white/80" : ""}`}
                       style={{ background: c.bg }}
                     >
                       {lang === "fr" ? c.label_fr : c.label_en}
@@ -327,20 +266,22 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
             {screen === "playing" && game === "dots" && dotPos && (
               <div className="pt-4 flex flex-col min-h-[65vh]">
                 <p className="text-xs text-gray-500 mb-2 text-center">{lang === "fr" ? "Manche" : "Round"} {round + 1} / {ROUNDS}</p>
-                <div className="relative flex-1 rounded-2xl bg-white/5 overflow-hidden">
+                <ArcadeTrack total={ROUNDS} step={round} />
+                <div className="gb-field relative flex-1 rounded-2xl bg-white/5 overflow-hidden">
                   <button
                     onClick={handleDotHit}
                     style={{ left: `${dotPos.x}%`, top: `${dotPos.y}%`, transform: "translate(-50%, -50%)" }}
                     className="absolute w-12 h-12 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 shadow-lg active:scale-90 transition-transform"
                     aria-label={lang === "fr" ? "Toucher la cible" : "Hit the target"}
-                  />
+                  ><span key={round} className="gb-dot bit-orb absolute inset-0 rounded-full pointer-events-none" /></button>
                 </div>
               </div>
             )}
 
             {screen === "results" && game && (
               <div className="pt-4">
-                <p className="text-3xl text-center mb-2">🏁</p>
+                <p className="gb-score text-3xl text-center mb-2"><Pixel name="flag" size={36}/></p>
+                <ArcadeTrack total={ROUNDS} step={ROUNDS} />
                 <h3 className="text-lg font-bold text-white text-center mb-4">{lang === "fr" ? "Résultats" : "Results"} — {gameTitle(game)}</h3>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
@@ -392,4 +333,73 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
     </>,
     document.body
   );
+}
+
+function GameDock({profileId,launch}:{profileId:number;launch:()=>void}) {
+  const {lang}=useLang();
+  const key="gb-dock-v2-"+profileId;
+  const [pos,setPos]=useState(()=>{
+    try {
+      const p=JSON.parse(localStorage.getItem(key) || "null");
+      if(p && typeof p.left==="boolean" && typeof p.fold==="boolean" && p.y>=0 && p.y<=1)
+        return {left:Boolean(p.left),fold:Boolean(p.fold),y:Number(p.y)};
+    } catch {}
+    return {left:false,fold:false,y:.8};
+  });
+  const drag=useRef<{id:number;x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
+  const ignore=useRef(false);
+  function save(p:typeof pos) {
+    setPos(p);
+    try { localStorage.setItem(key,JSON.stringify(p)); } catch {}
+  }
+  function finish(e:React.PointerEvent<HTMLButtonElement>,cancel=false) {
+    const d=drag.current;
+    if(!d || d.id!==e.pointerId) return;
+    drag.current=null;
+    const b=e.currentTarget;
+    b.style.removeProperty("transition");
+    b.style.removeProperty("transform");
+    if(cancel || !d.moved) return;
+    ignore.current=true;
+    const x=d.cx+e.clientX-d.x, y=d.cy+e.clientY-d.y;
+    const left=x<innerWidth/2;
+    const edge=left?x:innerWidth-x;
+    save({left,fold:edge<23,y:Math.max(0,Math.min(1,(y-124)/Math.max(1,innerHeight-264)))});
+  }
+  return <button className="gb-play" data-fold={pos.fold} data-left={pos.left}
+    aria-label={pos.fold?(lang==="fr"?"Déplier les jeux":"Expand games"):(lang==="fr"?"Ouvrir les jeux":"Open games")}
+    title={lang==="fr"?"Glisse pour déplacer, vers le bord pour ranger":"Drag to move, drag to the edge to tuck away"}
+    style={{top:"calc(92px + "+pos.y+" * max(0px, 100dvh - 264px))"}}
+    onPointerDown={e=>{
+      if(!e.isPrimary || e.button!==0) return;
+      ignore.current=false;
+      const b=e.currentTarget,r=b.getBoundingClientRect();
+      b.setPointerCapture(e.pointerId);
+      drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,cx:r.left+r.width/2,cy:r.top+r.height/2,moved:false};
+    }}
+    onPointerMove={e=>{
+      const d=drag.current;
+      if(!d || e.pointerId!==d.id) return;
+      const dx=e.clientX-d.x,dy=e.clientY-d.y;
+      if(!d.moved && Math.hypot(dx,dy)<6) return;
+      d.moved=true;
+      const b=e.currentTarget;
+      b.style.transition="none";
+      b.style.transform="translate3d("+Math.max(14-d.cx,Math.min(innerWidth-14-d.cx,dx))+"px,"+Math.max(124-d.cy,Math.min(innerHeight-140-d.cy,dy))+"px,0)";
+    }}
+    onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}
+    onKeyDown={e=>{
+      if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Escape"].includes(e.key))return;
+      e.preventDefault();
+      if(e.key==="Escape") save({...pos,fold:true});
+      else if(e.key==="ArrowLeft"||e.key==="ArrowRight") save({...pos,left:e.key==="ArrowLeft",fold:false});
+      else save({...pos,y:Math.min(1,Math.max(0,pos.y+(e.key==="ArrowUp"?-.1:.1)))});
+    }}
+    onClick={e=>{
+      if(ignore.current && e.detail){ignore.current=false;return}
+      if(pos.fold)save({...pos,fold:false});else launch();
+    }}>
+    <Pixel name="bot" size={pos.fold?22:32}/>
+    <span>{pos.fold?(pos.left?"›":"‹"):(lang==="fr"?"JEUX":"PLAY")}</span>
+  </button>
 }

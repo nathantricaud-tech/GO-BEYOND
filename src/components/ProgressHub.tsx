@@ -1,4 +1,5 @@
 "use client";
+import { Pixel } from "./Pixels";
 
 import { useState, useEffect } from "react";
 import WeightTracker from "@/components/WeightTracker";
@@ -28,11 +29,11 @@ export default function ProgressHub({ profile, onWeightLogged }: { profile: Prof
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="bit-progress space-y-5">
       <div className="flex gap-1 bg-white/5 p-1 rounded-2xl">
         {subTabs.map((t) => (
           <button
-            key={t.id}
+            key={t.id} aria-pressed={subTab === t.id}
             onClick={() => setSubTab(t.id)}
             className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium rounded-xl transition-all ${
               subTab === t.id
@@ -40,7 +41,7 @@ export default function ProgressHub({ profile, onWeightLogged }: { profile: Prof
                 : "text-gray-400"
             }`}
           >
-            <span>{t.emoji}</span>
+            <Pixel name={t.id} size={18}/>
             <span>{t.label}</span>
           </button>
         ))}
