@@ -51,8 +51,8 @@ export default function AuthScreen({ onAuthed }: { onAuthed: () => void }) {
         <div className="text-center mb-8 animate-fade-up">
           <div className="relative inline-block mb-4">
             <div className="absolute inset-0 bg-primary-500/40 rounded-3xl blur-2xl animate-pulse-slow" />
-            <div className="relative w-16 h-16 rounded-3xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-2xl shadow-primary-500/30">
-              <span className="text-3xl">⚡</span>
+            <div className="gb-menu-mark relative w-16 h-16 flex items-center justify-center shadow-2xl shadow-primary-500/30">
+              <svg aria-hidden viewBox="0 0 16 16" width="69%" shapeRendering="crispEdges"><path fill="#ffbf65" d="M8 1H14V3H12V5H10V7H13V9H11V11H9V13H7V15H4V12H6V9H2V7H4V5H6V3H8Z"/></svg>
             </div>
           </div>
           <h1 className="text-2xl font-bold text-gradient">GO BEYOND</h1>

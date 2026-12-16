@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import ModalPortal from "./ModalPortal";
 import { exercises as allExercises, workoutPrograms as allWorkoutPrograms, type Exercise, type WorkoutProgram } from "@/lib/exercises-db";
-import { inferAnimationType } from "@/lib/exercise-animation-type";
+import ProgramIcon from "./ProgramIcon";
 import ExerciseAnimation from "./ExerciseAnimation";
 import { getExerciseDefaults, estimateFromReps, estimateFromDuration } from "@/lib/exercise-calc";
 import { translateExercise, translateDifficulty, translateCategory, translateEquipment } from "@/lib/exercise-i18n";
@@ -153,7 +153,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                 </div>
                 <div className="p-6 pt-0 flex flex-col items-center -mt-10">
                   <div className="relative mb-4">
-                    <ExerciseAnimation emoji={selectedEx.emoji} category={selectedEx.category} animationType={inferAnimationType(selectedEx)} size={112} />
+                    <ExerciseAnimation emoji={selectedEx.emoji} category={selectedEx.category} id={selectedEx.id} size={112} />
                   </div>
                   <h3 className="text-2xl font-bold text-white text-center">{selectedEx.name}</h3>
                   <div className="flex gap-2 mt-2 flex-wrap justify-center">
@@ -166,7 +166,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                   <p className="text-gray-400 text-center text-sm mb-5">{selectedEx.description}</p>
                   <div className="grid grid-cols-3 gap-3 mb-5">
                     <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-red-400">≈{sessionFor(selectedEx).caloriesBurned}</span><p className="text-xs text-gray-500">kcal</p></div>
-                    <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-blue-400">{selectedEx.defaultSets}×{selectedEx.defaultReps}</span><p className="text-xs text-gray-500">{lang === "fr" ? "Séries × Reps" : "Sets × Reps"}</p></div>
+                    <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-blue-400">{selectedEx.defaultSets}×{selectedEx.defaultReps}</span><p className="text-xs text-gray-500">{lang === "fr" ? "Séries × répétitions" : "Sets × Reps"}</p></div>
                     <div className="bg-white/5 rounded-xl p-3 text-center"><span className="text-lg font-bold text-primary-400">{selectedEx.muscles.length}</span><p className="text-xs text-gray-500">Muscles</p></div>
                   </div>
                   <div className="mb-5"><p className="text-xs font-semibold text-gray-400 uppercase mb-2">{lang === "fr" ? "Muscles sollicités" : "Muscles worked"}</p><div className="flex flex-wrap gap-1.5">{selectedEx.muscles.map(m => <span key={m} className="text-xs px-2 py-1 bg-white/5 rounded-lg text-gray-300">{m}</span>)}</div></div>
@@ -198,7 +198,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                               </div>
                             </div>
                             <div>
-                              <p className="text-[11px] text-gray-500 mb-1.5">{lang === "fr" ? "Reps / série" : "Reps / set"}</p>
+                              <p className="text-[11px] text-gray-500 mb-1.5">{lang === "fr" ? "Répétitions / série" : "Reps / set"}</p>
                               <div className="flex items-center gap-2">
                                 <button onClick={() => setLogReps(Math.max(1, logReps - 1))} className="w-9 h-9 rounded-lg bg-white/10 text-white font-bold">−</button>
                                 <span className="flex-1 text-center text-white font-bold text-lg">{logReps}</span>
@@ -226,7 +226,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                   })()}
 
 
-                  <button onClick={async () => { const ok = await logExercise(selectedEx); if (ok) setSelectedEx(null); }} className="w-full py-3.5 btn-primary rounded-xl text-white font-semibold">{lang === "fr" ? "✅ Logger cet exercice" : "✅ Log This Exercise"}</button>
+                  <button onClick={async () => { const ok = await logExercise(selectedEx); if (ok) setSelectedEx(null); }} className="w-full py-3.5 btn-primary rounded-xl text-white font-semibold">{lang === "fr" ? "✅ Enregistrer cet exercice" : "✅ Log This Exercise"}</button>
                 </div>
               </div>
             </div>
@@ -269,7 +269,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                     >
                       ⭐
                     </span>
-                    <span className="text-3xl mb-2 block">{p.emoji}</span>
+                    <span className="text-3xl mb-2 block"><ProgramIcon id={p.id} /></span>
                     <h4 className="text-white font-semibold text-sm pr-5">{p.name}</h4>
                     <div className="flex gap-2 mt-2">
                       <span className="text-xs text-gray-500">{p.daysPerWeek}x/{lang === "fr" ? "semaine" : "week"}</span>
@@ -295,7 +295,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                     >
                       {favoriteIds.has(p.id) ? "⭐" : "☆"}
                     </span>
-                    <span className="text-3xl mb-2 block">{p.emoji}</span>
+                    <span className="text-3xl mb-2 block"><ProgramIcon id={p.id} /></span>
                     <h4 className="text-white font-semibold text-sm pr-5">{p.name}</h4>
                     <div className="flex gap-2 mt-2">
                       <span className="text-xs text-gray-500">{p.daysPerWeek}x/{lang === "fr" ? "semaine" : "week"}</span>
@@ -312,7 +312,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
             <div className="glass rounded-2xl p-5 animate-scale-in">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <span className="text-4xl">{selectedProg.emoji}</span>
+                  <span className="text-4xl"><ProgramIcon id={selectedProg.id} /></span>
                   <div>
                     <h3 className="text-xl font-bold text-white">{selectedProg.name}</h3>
                     <div className="flex gap-3 mt-1 text-xs text-gray-400">
@@ -352,7 +352,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                           className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all text-left active:scale-[0.98] ${done ? "bg-primary-500/10 border border-primary-500/20" : "bg-white/5 hover:bg-white/10"}`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span className="text-lg">{ex.emoji}</span>
+                            <ExerciseAnimation id={ex.id} category={ex.category} emoji={ex.emoji} size={36} />
                             <div className="min-w-0">
                               <span className={`text-sm ${done ? "text-primary-400" : "text-gray-300"}`}>{ex.name}</span>
                               <span className="text-xs text-gray-500 ml-2">{we.sets}×{we.reps} · rest {we.rest}</span>
@@ -438,7 +438,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
                     {favoriteIds.has(p.id) ? "⭐" : "☆"}
                   </span>
                   <div className="flex items-center gap-4">
-                    <span className="text-3xl">{p.emoji}</span>
+                    <span className="text-3xl"><ProgramIcon id={p.id} /></span>
                     <div className="flex-1 pr-6">
                       <h4 className="text-white font-semibold group-hover:text-primary-400 transition-colors">{p.name}</h4>
                       <p className="text-gray-500 text-xs mt-0.5 line-clamp-1">{p.description}</p>
@@ -493,7 +493,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
               return (
                 <button key={ex.id} onClick={() => setSelectedEx(ex)} className={`glass rounded-xl p-4 text-left group card-hover transition-all ${done ? "border border-primary-500/20" : ""}`} style={{ animationDelay: `${i * 30}ms` }}>
                   <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0"><ExerciseAnimation emoji={ex.emoji} category={ex.category} size={52} /></div>
+                    <div className="flex-shrink-0"><ExerciseAnimation id={ex.id} emoji={ex.emoji} category={ex.category} size={52} /></div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <h4 className="text-white font-semibold text-sm group-hover:text-primary-400 transition-colors truncate">{ex.name}</h4>

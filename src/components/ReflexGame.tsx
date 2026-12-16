@@ -305,7 +305,8 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
                 <p className="text-xs text-gray-500 mb-4">{lang === "fr" ? "Manche" : "Round"} {round + 1} / {ROUNDS}</p>
                 <div className="flex justify-center mb-8">
                   <div
-                    className="w-32 h-32 rounded-full shadow-lg transition-colors duration-150"
+                    key={round} role="img" aria-label={COLORS.find(c => c.key === current.key)?.[lang === "fr" ? "label_fr" : "label_en"]}
+                    className="gb-target w-32 h-32 rounded-full shadow-lg"
                     style={{ background: current.bg, boxShadow: `0 0 40px ${current.bg}66` }}
                   />
                 </div>
@@ -314,7 +315,7 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
                     <button
                       key={c.key}
                       onClick={() => handleColorAnswer(c.key)}
-                      className={`h-16 rounded-2xl font-bold text-white transition-transform active:scale-90 ${wrongFlash === c.key ? "ring-4 ring-white/80" : ""}`}
+                      className={`h-16 rounded-2xl font-bold text-white transition-transform active:scale-90 ${wrongFlash === c.key ? "gb-wrong ring-4 ring-white/80" : ""}`}
                       style={{ background: c.bg }}
                     >
                       {lang === "fr" ? c.label_fr : c.label_en}
@@ -327,20 +328,20 @@ export default function ReflexGame({ profileId }: { profileId: number }) {
             {screen === "playing" && game === "dots" && dotPos && (
               <div className="pt-4 flex flex-col min-h-[65vh]">
                 <p className="text-xs text-gray-500 mb-2 text-center">{lang === "fr" ? "Manche" : "Round"} {round + 1} / {ROUNDS}</p>
-                <div className="relative flex-1 rounded-2xl bg-white/5 overflow-hidden">
+                <div className="gb-field relative flex-1 rounded-2xl bg-white/5 overflow-hidden">
                   <button
                     onClick={handleDotHit}
                     style={{ left: `${dotPos.x}%`, top: `${dotPos.y}%`, transform: "translate(-50%, -50%)" }}
                     className="absolute w-12 h-12 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 shadow-lg active:scale-90 transition-transform"
                     aria-label={lang === "fr" ? "Toucher la cible" : "Hit the target"}
-                  />
+                  ><span key={round} className="gb-dot absolute inset-0 rounded-full pointer-events-none" /></button>
                 </div>
               </div>
             )}
 
             {screen === "results" && game && (
               <div className="pt-4">
-                <p className="text-3xl text-center mb-2">🏁</p>
+                <p className="gb-score text-3xl text-center mb-2">🏁</p>
                 <h3 className="text-lg font-bold text-white text-center mb-4">{lang === "fr" ? "Résultats" : "Results"} — {gameTitle(game)}</h3>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { House, Dumbbell, Salad, CookingPot, ChartNoAxesColumn, Zap } from "lucide-react";
 import ProfileSetup from "@/components/ProfileSetup";
 import Dashboard from "@/components/Dashboard";
 import MealPlanner from "@/components/MealPlanner";
@@ -27,6 +28,12 @@ interface Profile {
 }
 
 type TabType = "dashboard" | "training" | "nutrition" | "recipes" | "progress";
+
+const icons = { dashboard: House, training: Dumbbell, nutrition: Salad, recipes: CookingPot, progress: ChartNoAxesColumn };
+function TabIcon({ tab }: { tab: TabType }) {
+  const Icon = icons[tab];
+  return <Icon size={20} aria-hidden className="inline-block" strokeWidth={2.4} />;
+}
 
 export default function Home() {
   const { t, lang, setLang } = useLang();
@@ -75,7 +82,7 @@ export default function Home() {
           <div className="relative inline-block">
             <div className="absolute inset-0 bg-primary-500/30 rounded-3xl blur-2xl animate-pulse-slow" />
             <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-2xl shadow-primary-500/30">
-              <span className="text-4xl">⚡</span>
+              <span className="text-4xl"><Zap fill="#ffca77" color="#ffca77" aria-hidden /></span>
             </div>
           </div>
           <p className="text-gray-400 mt-4">{t("auth.loading")}</p>
@@ -102,12 +109,12 @@ export default function Home() {
     );
   }
 
-  const tabs: { id: TabType; label: string; emoji: string }[] = [
-    { id: "dashboard", label: t("nav.dashboard"), emoji: "🏠" },
-    { id: "training", label: t("nav.training"), emoji: "🏋️" },
-    { id: "nutrition", label: t("nav.nutrition"), emoji: "🥗" },
-    { id: "recipes", label: t("nav.recipes"), emoji: "🍳" },
-    { id: "progress", label: t("nav.progress"), emoji: "📊" },
+  const tabs: { id: TabType; label: string; }[] = [
+    { id: "dashboard", label: t("nav.dashboard") },
+    { id: "training", label: t("nav.training") },
+    { id: "nutrition", label: t("nav.nutrition") },
+    { id: "recipes", label: t("nav.recipes") },
+    { id: "progress", label: t("nav.progress") },
   ];
 
   const bgTintByTab: Record<TabType, string> = {
@@ -126,7 +133,7 @@ export default function Home() {
           <div className="flex items-center gap-3">
             <div className="relative">
               <div className="absolute inset-0 bg-primary-500/30 rounded-xl blur-lg" />
-              <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-lg shadow-primary-500/30">
+              <div className="gb-menu-mark relative w-10 h-10 flex items-center justify-center shadow-lg shadow-primary-500/30">
                 <span className="text-xl">⚡</span>
               </div>
             </div>
@@ -171,7 +178,7 @@ export default function Home() {
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <span className={activeTab === tab.id ? "animate-bounce-subtle" : ""}>{tab.emoji}</span>
+                <span className={activeTab === tab.id ? "animate-bounce-subtle" : ""}><TabIcon tab={tab.id} /></span>
                 <span>{tab.label}</span>
               </button>
             ))}
@@ -200,7 +207,7 @@ export default function Home() {
               {activeTab === tab.id && (
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-12 h-1 bg-gradient-to-r from-primary-500 to-primary-400 rounded-full" />
               )}
-              <span className={`text-xl ${activeTab === tab.id ? "animate-bounce-subtle" : ""}`}>{tab.emoji}</span>
+              <span className={`text-xl ${activeTab === tab.id ? "animate-bounce-subtle" : ""}`}><TabIcon tab={tab.id} /></span>
               <span className="text-[10px] font-medium">{tab.label}</span>
             </button>
           ))}

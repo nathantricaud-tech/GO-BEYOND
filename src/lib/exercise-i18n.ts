@@ -113,11 +113,47 @@ export const EXERCISE_FR: Record<string, ExerciseTranslation> = {
   f3: { name: "Rouleau de Massage", muscleGroup: "Corps Entier", description: "Auto-massage myofascial. Réduit les courbatures et améliore la récupération.", steps: ["Place le rouleau sous le muscle ciblé", "Roule lentement sur le corps musculaire", "Marque une pause sur les points sensibles 20-30 sec", "Couvre quadriceps, ischio-jambiers, dos, bandelette IT"], tips: ["Inconfortable mais ne doit pas être douloureux", "Évite de rouler directement sur les articulations"] },
 };
 
+const MUSCLES_FR: Record<string, string> = {
+  "Pectorals": "Pectoraux",
+  "Anterior Delts": "Deltoïdes antérieurs",
+  "Lower Chest": "Bas des pectoraux",
+  "Inner Chest": "Intérieur des pectoraux",
+  "Lats": "Grands dorsaux",
+  "Rear Delts": "Deltoïdes postérieurs",
+  "Rhomboids": "Rhomboïdes",
+  "Erector Spinae": "Érecteurs du rachis",
+  "Glutes": "Fessiers",
+  "Hamstrings": "Ischio-jambiers",
+  "Core": "Sangle abdominale",
+  "Lower Back": "Lombaires",
+  "Traps": "Trapèzes",
+  "Calves (Gastrocnemius, Soleus)": "Mollets (gastrocnémiens et soléaires)",
+  "Lateral Delts": "Deltoïdes latéraux",
+  "Chest": "Pectoraux",
+  "Brachialis": "Brachial",
+  "Forearms": "Avant-bras",
+  "Rectus Abdominis": "Grand droit",
+  "Transverse Abdominis": "Transverse de l’abdomen",
+  "Lower Abs": "Bas des abdominaux",
+  "Hip Flexors": "Fléchisseurs de hanche",
+  "Shoulders": "Épaules",
+  "Quads": "Quadriceps",
+  "Calves": "Mollets",
+  "Heart": "Cœur",
+  "Legs": "Jambes",
+  "Back": "Dos",
+  "Arms": "Bras",
+  "All muscles": "Tous les muscles",
+  "Joints": "Articulations",
+  "Mind": "Concentration",
+  "Fascia": "Fascias"
+};
+
 export function translateExercise(ex: Exercise, lang: Lang): Exercise {
   if (lang !== "fr") return ex;
   const tr = EXERCISE_FR[ex.id];
   if (!tr) return ex;
-  return { ...ex, name: tr.name, muscleGroup: tr.muscleGroup, description: tr.description, steps: tr.steps, tips: tr.tips };
+  return { ...ex, muscles: ex.muscles.map(m => MUSCLES_FR[m] ?? m), name: tr.name, muscleGroup: tr.muscleGroup, description: tr.description, steps: tr.steps, tips: tr.tips };
 }
 
 export function translateDifficulty(difficulty: string, lang: Lang): string {
