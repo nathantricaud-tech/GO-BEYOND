@@ -327,6 +327,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
                       logDate: new Date().toISOString().slice(0, 10),
                     }),
                   });
+      window.dispatchEvent(new Event("gb-rank-sync"));
                   setSelectedRecipe(null);
                 }}
                 className="w-full mb-5 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg shadow-primary-500/25 active:scale-[0.98] transition-all"

@@ -1,4 +1,6 @@
 "use client";
+import {HomeBadge} from "./RankCinema";
+import {RobotReminders} from "./RobotReminders";
 import { Pixel } from "./Pixels";
 
 import { useState, useEffect, useCallback } from "react";
@@ -144,9 +146,9 @@ export default function Dashboard({ profile }: { profile: Profile }) {
               <span className="w-2 h-2 rounded-full bg-primary-400 animate-pulse" />
               <span className="text-gradient font-semibold">{remaining > 0 ? remaining : 0}</span> kcal {lang === "fr" ? "restantes" : "remaining"}
             </p>
-            <div className="glass px-4 py-2.5 rounded-2xl flex items-center gap-2 w-fit mt-3">
+            <div className="flex flex-wrap gap-2 items-center mt-3"><HomeBadge profileId={profile.id}/><div className="glass px-4 py-2.5 rounded-2xl flex items-center gap-2 w-fit">
               <span className="text-xl">{goalEmoji}</span>
-              <span className="text-sm font-medium text-white">{goalLabel}</span>
+              <span className="text-sm font-medium text-white">{goalLabel}</span></div>
             </div>
           </div>
           <div className="mt-4">
@@ -303,6 +305,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
           </div>
         </div>
       )}
+      <RobotReminders profileId={profile.id}/>
     </div>
   );
 }

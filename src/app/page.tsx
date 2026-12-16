@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Zap } from "lucide-react";
+import { RobotToast } from "@/components/RobotReminders";
+import { RankWatcher } from "@/components/RankCinema";
 import { useSeason, Weather } from "@/components/Season";
 import { Pixel } from "@/components/Pixels";
 import ProfileSetup from "@/components/ProfileSetup";
@@ -70,6 +71,11 @@ export default function Home() {
   }, [checkSession]);
 
   async function handleLogout() {
+    try {
+      const reg=await navigator.serviceWorker?.getRegistration();
+      const sub=await reg?.pushManager?.getSubscription();
+      if(sub) await sub.unsubscribe();
+    } catch {}
     await fetch("/api/auth/logout", { method: "POST" });
     setAuthed(false);
     setProfile(null);
@@ -83,7 +89,7 @@ export default function Home() {
           <div className="relative inline-block">
             <div className="absolute inset-0 bg-primary-500/30 rounded-3xl blur-2xl animate-pulse-slow" />
             <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-2xl shadow-primary-500/30">
-              <span className="text-4xl"><Zap fill="#ffca77" color="#ffca77" aria-hidden /></span>
+              <img alt="" src="/icons/arcade.svg" width="56" height="56" />
             </div>
           </div>
           <p className="text-gray-400 mt-4">{t("auth.loading")}</p>
@@ -136,7 +142,7 @@ export default function Home() {
             <div className="relative">
               <div className="absolute inset-0 bg-primary-500/30 rounded-xl blur-lg" />
               <div className="gb-menu-mark relative w-10 h-10 flex items-center justify-center shadow-lg shadow-primary-500/30">
-                <svg aria-hidden viewBox="0 0 16 16" width="69%" shapeRendering="crispEdges"><path fill="#ffbf65" d="M8 1H14V3H12V5H10V7H13V9H11V11H9V13H7V15H4V12H6V9H2V7H4V5H6V3H8Z"/></svg>
+                <img alt="" width="64" height="64" src="/icons/arcade.svg" className="w-full h-full rounded-md" />
               </div>
             </div>
             <h1 className="text-xl font-bold text-gradient">GO BEYOND</h1>
@@ -216,6 +222,8 @@ export default function Home() {
         </div>
       </nav>
 
+      <RobotToast/>
+      <RankWatcher key={profile.id} profileId={profile.id} tab={activeTab} />
       <ReflexGame profileId={profile.id} />
     </div>
   );

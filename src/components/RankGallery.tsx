@@ -82,43 +82,11 @@ function useCountUp(value: number, duration = 900) {
   return display;
 }
 
-function ConfettiBurst({ color }: { color: string }) {
-  const pieces = Array.from({ length: 24 });
-  return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden">
-      {pieces.map((_, i) => {
-        const angle = (i / pieces.length) * 360;
-        const distance = 60 + Math.random() * 60;
-        const dx = Math.cos((angle * Math.PI) / 180) * distance;
-        const dy = Math.sin((angle * Math.PI) / 180) * distance;
-        const delay = Math.random() * 0.15;
-        const size = 5 + Math.random() * 5;
-        return (
-          <span
-            key={i}
-            className="absolute left-1/2 top-1/2 rounded-sm confetti-piece"
-            style={{
-              width: size,
-              height: size,
-              background: i % 3 === 0 ? color : i % 3 === 1 ? "#f2b705" : "#ffffff",
-              // @ts-expect-error CSS custom properties for keyframe target position
-              "--dx": `${dx}px`,
-              "--dy": `${dy}px`,
-              animationDelay: `${delay}s`,
-            }}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
 export function RankSection({ profileId }: { profileId: number }) {
   const { lang } = useLang();
   const [data, setData] = useState<RankData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [celebrate, setCelebrate] = useState(false);
   const [completingQuest, setCompletingQuest] = useState(false);
   const animatedPoints = useCountUp(data?.points ?? 0, 1100);
 
@@ -132,13 +100,7 @@ export function RankSection({ profileId }: { profileId: number }) {
       .then((d) => {
         setData(d);
         setLoadError(false);
-        const storageKey = `gb_last_rank_${profileId}`;
-        const lastSeen = typeof window !== "undefined" ? localStorage.getItem(storageKey) : null;
-        if (lastSeen !== null && parseInt(lastSeen) < d.rankIndex) {
-          setCelebrate(true);
-          setTimeout(() => setCelebrate(false), 2600);
-        }
-        if (typeof window !== "undefined") localStorage.setItem(storageKey, String(d.rankIndex));
+        window.dispatchEvent(new Event("gb-rank-sync"));
         return d as RankData;
       });
   }, [profileId]);
@@ -273,18 +235,6 @@ export function RankSection({ profileId }: { profileId: number }) {
 
   return (
     <div className="space-y-5">
-      {celebrate && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center pointer-events-none">
-          <div className="relative">
-            <ConfettiBurst color={data.rank.color} />
-            <div className="glass-strong rounded-3xl px-8 py-6 text-center animate-scale-in">
-              <p className="text-4xl mb-1">{data.rank.emoji}</p>
-              <p className="text-lg font-bold" style={{ color: data.rank.color }}>{lang === "fr" ? "Nouveau rang" : "New rank"} : {lang === "fr" ? data.rank.name : (RANK_NAME_EN[data.rank.key] || data.rank.name)} !</p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Current rank badge, big and central */}
       <div className="bit-rank animate-fade-in glass-strong rounded-3xl p-6 text-center relative overflow-hidden">
         <div

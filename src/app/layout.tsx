@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./arcade.css";
 import { LangProvider } from "@/lib/i18n";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -15,8 +16,8 @@ export const metadata: Metadata = {
     title: "GO BEYOND",
   },
   icons: {
-    icon: "/icons/icon-192.png",
-    apple: "/icons/icon-192.png",
+    icon: "/icons/arcade-192.png",
+    apple: "/icons/arcade-192.png",
   },
 };
 
@@ -25,7 +26,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover", // handles iPhone notch / home-indicator safe areas
-  themeColor: "#0d1210",
+  themeColor: "#21153b",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

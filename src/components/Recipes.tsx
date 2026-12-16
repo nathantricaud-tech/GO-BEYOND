@@ -39,6 +39,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
           logDate: new Date().toISOString().slice(0, 10),
         }),
       });
+      window.dispatchEvent(new Event("gb-rank-sync"));
       setLogged((prev) => new Set(prev).add(recipe.id));
     } catch {
       // ignore, button stays clickable to retry

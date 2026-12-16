@@ -1,0 +1,33 @@
+import {NextRequest,NextResponse} from "next/server";
+import {pool} from "@/db";
+import {verifySessionToken,SESSION_COOKIE} from "@/lib/auth";
+import {validDevice} from "@/lib/gb-push";
+import {prepare} from "@/lib/reminder-db";
+
+export async function GET(){
+ return NextResponse.json({publicKey:process.env.GB_VAPID_PUBLIC??null});
+}
+export async function POST(req:NextRequest){
+ const fail=(status:number)=>NextResponse.json({ok:false},{status});
+ if(req.headers.get("origin")!==req.nextUrl.origin||!req.headers.get("content-type")?.startsWith("application/json"))return fail(403);
+ const uid=verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
+ if(!uid)return fail(401);
+ const {action,device,lang,profileId}=await req.json();
+ if(!Number.isSafeInteger(profileId))return fail(400);
+ const owner=await pool.query("SELECT id FROM user_profiles WHERE id=$1 AND user_id=$2",[profileId,uid]);
+ if(!owner.rowCount)return fail(403);
+ await prepare();
+ if(action==="off"){
+   await pool.query("DELETE FROM gb_reminders WHERE profile_id=$1",[profileId]);
+ }else if(action==="on"){
+   if(!process.env.GB_VAPID_PUBLIC||!validDevice(device))return fail(400);
+   const keys={auth:device.keys.auth,p256dh:device.keys.p256dh};
+   await pool.query(`INSERT INTO gb_reminders(profile_id,endpoint,keys,lang) VALUES ($1,$2,$3,$4)
+      ON CONFLICT(profile_id) DO UPDATE SET endpoint=excluded.endpoint,keys=excluded.keys,lang=excluded.lang`,
+      [profileId,device.endpoint,keys,lang==="en"?"en":"fr"]);
+ }else if(action==="sync"){
+   const result=await pool.query("UPDATE gb_reminders SET lang=$1 WHERE profile_id=$2 AND endpoint=$3",[lang==="en"?"en":"fr",profileId,device?.endpoint]);
+   return NextResponse.json({enabled:!!result.rowCount});
+ }else return fail(400);
+ return NextResponse.json({ok:true});
+}

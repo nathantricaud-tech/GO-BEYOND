@@ -123,6 +123,7 @@ export default function Exercises({ userGoal, profileId }: Props) {
       console.error("Failed to log exercise", await res.text().catch(() => ""));
       return false;
     }
+    window.dispatchEvent(new Event("gb-rank-sync"));
     setLoggedToday([...loggedToday, ex.name]);
     return true;
   };
