@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:">
+<title>Go Beyond · Sport</title>
+<style>
+/*FONT*/
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1140px,100%);padding:clamp(12px,3vw,30px);color:#e4edff;background:radial-gradient(ellipse at 30% 0%,#302566,transparent 50%),#0f1028;font:500 14px/1.35 system-ui}
+header,form{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2{font:400 25px/1.3 "Beyond Bits",monospace;color:#bbf6ed}
+h2{font-size:20px;margin-top:30px}
+button,select{cursor:pointer;min-height:44px;background:#1f2043;border:1px solid #676493;color:inherit;padding:5px 10px;border-radius:6px; font:inherit}
+button{color:#191b38;background:#91f5de;min-width:80px;font-weight:bold}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+article{display:flex;align-items:center;flex-direction:column;background:#191e40;border:1px solid #313764;border-radius:8px;overflow:hidden;text-align:center;padding-bottom:10px}
+canvas{image-rendering:pixelated;width:100%;margin-bottom:8px}
+#moves{grid-template-columns:repeat(7,minmax(0,1fr))}
+#moves article{background:radial-gradient(ellipse at 50% 80%,#253857,#12162f);font-size:13px;font-weight:600;justify-content:space-between;padding-inline:4px;}
+#moves canvas{width:min(105px,100%);margin:0;}
+@media(max-width:850px){#moves{grid-template-columns:repeat(4,minmax(0,1fr))}section{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#moves{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:19px}}
+</style>
+<header><h1>GO BEYOND · SPORT</h1><form><select id="bot" aria-label="Robot"></select><button id="toggle" type="button"></button><button type="button" id="language">EN</button></form></header>
+<h2 id="sessionTitle"></h2>
+<section id="session"></section><h2 id="moveTitle"></h2><section id="moves"></section>
+<script>
+const modules={};
+/*MODULES*/
+const {drawExercise}=modules["./exercise-pixel"], {scene}=modules["./connected/scene"];
+const {exercises}=modules["./exercises-db"],{translateExercise}=modules["./exercise-i18n"];
+const {robots}=modules["./connected/model"];
+for(const robot of robots)bot.add(new Option(robot,robot));
+bot.value="Nova";
+let en=false,paused=matchMedia("(prefers-reduced-motion: reduce)").matches,frame=0;
+const tiles=[], gym=["run","curl","breathe","joy"], labels=[["Course","Running"],["Curl biceps","Biceps curl"],["Souffle","Breathing"],["Fin de séance","Celebration"]];
+for(const item of [...gym,...exercises]){
+  const panel=document.createElement("article"), label=document.createElement("span"), c=document.createElement("canvas");
+  const isScene=typeof item==="string";
+  c.width=isScene?320:64; c.height=isScene?180:64;panel.append(c,label);(isScene?session:moves).append(panel);
+  const ctx=c.getContext("2d");if(isScene)ctx.scale(2,2);
+  tiles.push({item,label,ctx,isScene,visible:true});
+}
+function draw(all=false){
+  const look={robot:bot.value,stage:2,gear:{head:"cap"}};
+  for(const {item,ctx,isScene,visible} of tiles){
+    if(!all && !visible)continue;
+    if(isScene)scene(ctx,look,frame,item,"gym");else drawExercise(ctx,item.id,frame/15);
+  }
+}
+function translate(){
+ document.documentElement.lang=en?"en":"fr";
+ toggle.textContent=paused?(en?"Play":"Lire"):"Pause";language.textContent=en?"FR":"EN";
+ sessionTitle.textContent=en?"Companion":"Compagnon";
+ moveTitle.textContent=exercises.length+(en?" exercises":" exercices");
+ for(const {item,label,isScene} of tiles)label.textContent=isScene?labels[gym.indexOf(item)][Number(en)]:translateExercise(item,en?"en":"fr").name;
+}
+toggle.onclick=()=>{paused=!paused;translate()};language.onclick=()=>{en=!en;translate()};
+bot.onchange=()=>draw(true);
+translate();draw(true);
+const io=new IntersectionObserver(entries=>{for(const entry of entries){const t=tiles.find(x=>x.ctx.canvas===entry.target);t.visible=entry.isIntersecting;if(t.visible)draw()}});
+tiles.forEach(x=>io.observe(x.ctx.canvas));
+setInterval(()=>{if(paused||document.hidden)return;frame++;draw()},1000/15);
+</script>
+</html>

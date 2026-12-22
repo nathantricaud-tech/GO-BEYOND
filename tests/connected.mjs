@@ -1,0 +1,562 @@
+// Use a disposable local database only. Every run creates unique synthetic fixtures.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const base = new URL(process.env.GB_TEST_URL || "http://127.0.0.1:3200");
+assert(
+  ["127.0.0.1", "localhost"].includes(base.hostname) && process.env.GB_TEST_DB === "disposable",
+  "Local disposable environment required",
+);
+async function call(path, body, cookie, status = 200, method = body ? "POST" : "GET") {
+  const res = await fetch(new URL("/api/" + path, base), {
+    method,
+    headers: { "Content-Type": "application/json", cookie: cookie || "", origin: base.origin },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  assert.equal(
+    res.status,
+    status,
+    path + " " + (body?.op || method) + " expected " + status + " got " + res.status,
+  );
+  return res;
+}
+async function account(avatar) {
+  const credentials = { email: randomUUID() + "@example.invalid", password: randomUUID() };
+  const signup = await call("auth/signup", credentials);
+  const cookie = signup.headers.get("set-cookie").split(";")[0];
+  const profile = {
+    age: 21,
+    weight: 70,
+    height: 170,
+    activityLevel: "moderate",
+    gender: "female",
+    goal: "maintain",
+    name: "Fixture",
+    avatar,
+  };
+  const {
+    profile: { id },
+  } = await (await call("profile", profile, cookie)).json();
+  const login = await call("auth/login", credentials);
+  assert.equal(
+    (await (await call("auth/me", null, login.headers.get("set-cookie").split(";")[0])).json()).profile.id,
+    id,
+  );
+  let version = 0;
+  const connected = async (op, params = {}, status = 200) => {
+    const data = await (
+      await call(
+        "connected",
+        { op, profileId: id, requestId: randomUUID(), version, ...params },
+        cookie,
+        status,
+      )
+    ).json();
+    if (data.version) version = data.version;
+    return data;
+  };
+  const crew = async (op, params = {}, status = 200) =>
+    (await call("crew", { op, profileId: id, ...params }, cookie, status)).json();
+  return { id, cookie, connected, crew, profile };
+}
+test("ownership, migration and preservation of historical data", async () => {
+  const a = await account("sylve"),
+    b = await account("ombre");
+  for (let i = 1; i <= 16; i++)
+    await call(
+      "workout-log",
+      {
+        profileId: a.id,
+        category: "strength",
+        exerciseName: "Fixture",
+        duration: 1,
+        logDate: "2024-05-" + String(i).padStart(2, "0"),
+      },
+      a.cookie,
+    );
+  const rank = () => call("rank?profileId=" + a.id, null, a.cookie).then((r) => r.json());
+  const before = await rank();
+  assert.equal(before.points, 160);
+  assert.equal(before.rankIndex, 2);
+  for (const path of [
+    "rank",
+    "activity-calendar",
+    "gallery",
+    "meal-plan",
+    "weight-log",
+    "workout-log",
+    "food-log",
+    "water",
+  ]) {
+    await call(path + "?profileId=" + a.id, null, b.cookie, 403);
+    await call(path + "?profileId=" + a.id, null, null, 403);
+  }
+  await call("profile", { ...a.profile, id: a.id, name: "Other" }, b.cookie, 403, "PUT");
+  await call("profile/reset", { profileId: a.id }, b.cookie, 403);
+  await call("connected", { profileId: a.id, op: "sync" }, b.cookie, 403);
+  const first = await a.connected("sync");
+  assert.equal(first.state.robot, "Gaia");
+  assert.equal(first.state.stage, 2);
+  assert(first.state.unlocked.includes("helmet"));
+  assert(first.state.unlocked.includes("ruby"));
+  const config = { robot: "Titan", name: "Tic", gear: { head: "helmet", skin: "ruby" }, motion: "reduced" };
+  await a.connected("save", { ...config, gear: { head: "crown" } }, 400);
+  await a.connected("save", { ...config, gear: { face: "helmet" } }, 400);
+  await a.connected("save", config);
+  await a.connected("save", { ...config, version: first.version }, 409);
+  const again = await a.connected("sync");
+  assert.equal(again.state.name, "Tic");
+  assert.deepEqual(again.state.gear, config.gear);
+  assert.deepEqual(await rank(), before);
+  const profile = await (await call("auth/me", null, a.cookie)).json();
+  assert.equal(profile.profile.avatar, "sylve");
+  assert.equal((await b.connected("sync")).state.robot, "Phantom");
+});
+test("session transitions, idempotency, games, monthly and yearly Wrapped, pictures", async () => {
+  const { id, cookie, connected: run } = await account("glacial");
+  assert.equal((await run("sync")).state.robot, "Frost");
+  assert.deepEqual((await run("sync")).state.unlocked, ["cap"]);
+  for (const place of ["studio", "recipes", "training"]) await run("visit", { place });
+  const after = await run("sync");
+  assert.equal(after.state.stage, 2);
+  assert(after.state.unlocked.includes("visor") && after.state.unlocked.includes("smile"));
+  await run("city", { places: [0, 1] }, 400);
+  const { session } = await run("start", { plan: "Fixture" }),
+    sessionId = session.id;
+  await run("pause", { sessionId });
+  assert((await run("sync")).session.paused);
+  const exercise = { exercise: "c1", duration: 1, calories: 1, reps: "2", sets: 1, lang: "fr", sessionId };
+  await run("log", exercise, 409);
+  await run("resume", { sessionId });
+  const requestId = randomUUID();
+  await run("log", { ...exercise, requestId });
+  assert.equal((await run("log", { ...exercise, requestId })).session.count, 1);
+  assert.equal((await run("finish", { sessionId })).session, null);
+  assert.equal((await run("history"))[0].count, 1);
+  assert.equal((await (await call("workout-log?profileId=" + id, null, cookie)).json()).logs.length, 1);
+  await run("game", { game: "dots", ms: 500 });
+  const period = new Date().toISOString().slice(0, 7);
+  for (const k of [period, period.slice(0, 4)]) {
+    const recap = await run("wrapped", { period: k });
+    assert.equal(recap.sessions, 1);
+    assert.equal(recap.energy, 4);
+    assert.equal(recap.blocks, 1);
+    assert.equal(recap.favorite, "c1");
+  }
+  assert.equal((await run("wrapped", { period: "2001" })).energy, null);
+  await run("game", { game: "circuit", ms: 310 });
+  await run("memory", { period });
+  const privateCard = (await run("memories"))[0].card;
+  assert.deepEqual(privateCard.lines, []);
+  assert.deepEqual(Object.keys(privateCard.look).sort(), ["gear", "robot", "stage"]);
+  await run("memory", { period, metrics: ["favorite"], lines: ["favorite b1"] }, 409);
+  await run("memory", { period, metrics: ["favorite"], lines: ["favorite c1"] });
+  assert.deepEqual((await run("memories"))[0].card.lines, ["favorite c1"]);
+  const photoData =
+    "data:image/png;base64," + (await readFile("public/icons/arcade-192.png")).toString("base64");
+  await call("gallery", { profileId: id, photoData }, cookie);
+  assert.equal(
+    (await (await call("gallery?profileId=" + id, null, cookie)).json()).photos[0].photoData,
+    photoData,
+  );
+});
+test("private crew lifecycle, media and scheduling", async () => {
+  const [a, b, c] = await Promise.all(["titan", "eclair", "flamme"].map(account));
+  const handles = [];
+  for (const user of [a, b, c]) {
+    await user.connected("sync");
+    handles.push(await user.crew("enable", { alias: "Player " + user.id }));
+  }
+  const group = (await a.crew("create", { title: "Friends", emblem: "✦" })).groups[0];
+  const G = { group: group.id };
+  await c.crew("room", G, 403);
+  await c.crew("join", { code: group.code }, 403);
+  await a.crew("invite", { code: handles[1].code });
+  await a.crew("accept", { other: b.id }, 403);
+  const result = await b.crew("accept", { other: a.id });
+  assert.equal(result.links[0].look.robot, "Titan");
+  assert(!("age" in result.links[0]));
+  await a.crew("publish", { ...G, kind: "chat", body: "Before" });
+  await b.crew("join", { code: group.code });
+  assert.equal((await b.crew("room", G)).posts.length, 0);
+  await b.crew("revoke", G, 403);
+  assert.equal((await a.crew("revoke", G)).groups[0].code, null);
+  const chat = (await b.crew("publish", { ...G, kind: "chat", body: "Hello" })).posts[0];
+  assert.equal((await a.crew("react", { ...G, post: chat.id, reaction: "♥" })).posts[0].reactions.length, 1);
+  await a.crew("publish", { ...G, kind: "comment", body: "Hello!", post: chat.id });
+  await a.connected("memory");
+  const memory = (await a.connected("memories"))[0].id;
+  await b.crew("publish", { ...G, kind: "share", memory, consent: true }, 403);
+  await a.crew("friendCard", { other: c.id, memory, consent: true }, 403);
+  await a.crew("friendCard", { other: b.id, memory }, 400);
+  await b.crew("friendCard", { other: a.id, memory, consent: true }, 403);
+  const sent = await a.crew("friendCard", { other: b.id, memory, consent: true });
+  assert.equal(sent.links[0].sent.look.robot, "Titan");
+  const inbox = await b.crew("network");
+  assert.deepEqual(inbox.links[0].received, sent.links[0].sent);
+  assert.equal(inbox.links[0].sent, null);
+  await a.crew("withdraw", { other: b.id });
+  assert.equal((await b.crew("network")).links[0].received, null);
+  await a.crew("publish", { ...G, kind: "share", memory }, 400);
+  await a.crew("publish", { ...G, kind: "share", memory, consent: true });
+  const data = "data:image/png;base64," + (await readFile("public/icons/arcade-192.png")).toString("base64");
+  const photo = (await a.crew("publish", { ...G, kind: "media", data, consent: true })).posts[0];
+  const path = "crew/media?post=" + photo.id;
+  assert.equal((await call(path, null, b.cookie)).headers.get("content-type"), "image/webp");
+  await call(path, null, c.cookie, 403);
+  await b.crew("delete", { ...G, post: photo.id }, 403);
+  await a.crew("delete", { ...G, post: photo.id });
+  await call(path, null, b.cookie, 403);
+  if (process.env.GB_TEST_VIDEO) {
+    const movie = "data:video/webm;base64," + (await readFile(process.env.GB_TEST_VIDEO)).toString("base64");
+    const clip = (await a.crew("publish", { ...G, kind: "media", data: movie, consent: true })).posts[0];
+    const url = "crew/media?post=" + clip.id;
+    const res = await call(url, null, b.cookie);
+    assert.equal(res.headers.get("content-type"), "video/webm");
+    assert.match(res.headers.get("cache-control"), /no-store/);
+    const { Input, BufferSource, WEBM } = await import("mediabunny");
+    const stream = new Input({ formats: [WEBM], source: new BufferSource(await res.arrayBuffer()) });
+    try {
+      assert.equal((await stream.getTracks()).length, 1);
+      assert(await stream.getPrimaryVideoTrack());
+      assert((await stream.computeDuration()) > 0);
+    } finally {
+      stream.dispose();
+    }
+    await call(url, null, c.cookie, 403);
+    await a.crew("delete", { ...G, post: clip.id });
+    await call(url, null, b.cookie, 403);
+  }
+  const quest = (await a.crew("publish", { ...G, kind: "challenge", mode: "looks" })).posts[0];
+  const response = await b.crew("contribute", { ...G, post: quest.id, consent: true });
+  assert.equal(response.posts.find((p) => p.parent === quest.id).card.look.robot, "Nova");
+  const plan = (
+    await a.crew("publish", {
+      ...G,
+      kind: "plan",
+      list: ["c1", "b1"],
+      starts: new Date(Date.now() + 600000).toISOString(),
+    })
+  ).posts[0];
+  await b.crew("answer", { ...G, post: plan.id, response: "yes", goal: "Private" });
+  const other = await a.crew("room", G);
+  assert(!JSON.stringify(other).includes("Private"));
+  assert.equal(other.posts[0].answers.length, 2);
+  await b.crew("remind", { enabled: true });
+  assert.equal((await b.crew("reminders")).id, plan.id);
+  await c.connected("start", { shared: plan.id, lang: "en" }, 403);
+  const joined = await b.connected("start", { shared: plan.id, lang: "en" });
+  assert.equal(joined.session.plan, "Push-Ups · Pull-Ups");
+  await b.connected("finish", { sessionId: joined.session.id });
+  const reported = await a.crew("report", { ...G, post: chat.id });
+  assert(!reported.posts.find((p) => p.id === chat.id));
+  // Returning to a group must not restore a previous membership's visibility.
+  const leavingPhoto = (await b.crew("publish", { ...G, kind: "media", data, consent: true })).posts.find(
+    (post) => post.mime,
+  );
+  const oldMedia = "crew/media?post=" + leavingPhoto.id;
+  await call(oldMedia, null, a.cookie);
+  const { code } = (await a.crew("renew", G)).groups[0];
+  await b.crew("leave", G);
+  await call(oldMedia, null, a.cookie, 403);
+  assert.equal((await b.crew("uploads"))[0].id, leavingPhoto.id);
+  await a.crew("eraseUpload", { post: leavingPhoto.id }, 403);
+  await b.crew("join", { code });
+  await call(oldMedia, null, a.cookie, 403);
+  const returned = await a.crew("room", G);
+  assert(!returned.posts.some((post) => post.author === b.id));
+  assert.equal(returned.posts.find((post) => post.id === plan.id).answers.length, 1);
+  await b.connected("start", { shared: plan.id, lang: "en" }, 403);
+  await b.crew("eraseUpload", { post: leavingPhoto.id });
+  assert.deepEqual(await b.crew("uploads"), []);
+  await a.crew("block", { other: b.id });
+  await b.crew("room", G, 403);
+  await b.crew("invite", { code: handles[0].code }, 403);
+});
+
+test("French and English search and daily quest bonus", async () => {
+  const a = await account("aube");
+  assert.equal((await a.connected("sync")).state.robot, "Gaia");
+  for (const [lang, query, name] of [
+    ["fr", "poulet", "Blanc de poulet"],
+    ["en", "banana", "Banana"],
+    ["fr", "oeuf", "Œuf"],
+  ]) {
+    const { results } = await (await call("scan-food", { lang, query }, a.cookie)).json();
+    assert(
+      results.some((r) => r.name === name),
+      query,
+    );
+  }
+  const rank = () => call("rank?profileId=" + a.id, null, a.cookie).then((r) => r.json());
+  const { todaysQuest } = await rank();
+  await a.connected("log", {
+    sessionId: null,
+    exercise: todaysQuest.id,
+    lang: "fr",
+    calories: 1,
+    duration: 1,
+    reps: "1",
+    sets: 1,
+  });
+  assert.equal((await rank()).points, 13);
+  assert.equal((await rank()).questDoneToday, true);
+});
+test("concurrent saves have one winner and one conflict", async () => {
+  const a = await account("sismique");
+  const snap = await a.connected("sync");
+  assert.equal(snap.state.robot, "Volcan");
+  const results = await Promise.all(
+    ["Nova", "Titan"].map((robot) =>
+      fetch(new URL("/api/connected", base), {
+        method: "POST",
+        headers: { cookie: a.cookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          profileId: a.id,
+          op: "save",
+          motion: "on",
+          requestId: randomUUID(),
+          version: snap.version,
+          name: "",
+          robot,
+          gear: {},
+        }),
+      }),
+    ),
+  );
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+});
+test("repeated profile creation, account settings, logout and origin handling", async () => {
+  const a = await account(null);
+  const replacement = { ...a.profile, name: "Different" };
+  const retry = await (await call("profile", replacement, a.cookie)).json();
+  assert.equal(retry.profile.id, a.id);
+  assert.equal(retry.profile.name, "Fixture");
+  const edit = await (await call("profile", { ...replacement, id: a.id }, a.cookie, 200, "PUT")).json();
+  assert.equal(edit.profile.name, "Different");
+  assert.equal((await a.connected("sync")).state.robot, "Nova");
+  const own = { profileId: a.id, lang: "en", action: "sync" };
+  await call("reminders", own, a.cookie);
+  const other = await account("ombre");
+  await call("reminders", own, other.cookie, 403);
+  await call("reminders", { ...own, action: "off" }, a.cookie);
+  const response = await fetch(new URL("/api/profile", base), {
+    method: "POST",
+    headers: { cookie: a.cookie, origin: "https://example.invalid", "content-type": "application/json" },
+    body: JSON.stringify(replacement),
+  });
+  assert.equal(response.status, 403);
+  const logout = await call("auth/logout", {}, a.cookie);
+  assert.match(logout.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal((await (await call("auth/me", null, null)).json()).user, null);
+});
+
+test("crew invitation rotation, declined requests, expired access and consent", async () => {
+  const first = await account("aube"),
+    second = await account("titan");
+  for (const u of [first, second]) await u.connected("sync");
+  const old = await first.crew("enable", { alias: "Seed" });
+  await second.crew("enable", { alias: "Bolt" });
+  const rotated = await first.crew("rotate");
+  assert.notEqual(rotated.code, old.code);
+  await second.crew("invite", { code: old.code }, 403);
+  await second.crew("invite", { code: rotated.code });
+  const rejected = await first.crew("remove", { other: second.id });
+  assert.deepEqual(rejected.links, []);
+  await second.crew("invite", { code: rotated.code });
+  await first.crew("accept", { other: second.id });
+  const group = (await first.crew("create", { title: "Sky", emblem: "✦" })).groups[0];
+  const G = { group: group.id };
+  await first.crew("revoke", G);
+  await second.crew("join", { code: group.code }, 403);
+  const newGroup = (await first.crew("renew", G)).groups[0];
+  await second.crew("join", { code: newGroup.code });
+  await second.crew("publish", { ...G, kind: "media" }, 400);
+  await second.crew("publish", { ...G, kind: "chat", body: "https://example.invalid" }, 400);
+  await first.crew("remove", { other: second.id });
+  await second.crew("room", G, 403);
+});
+
+test("delete one meal plan and isolate profiles", async () => {
+  const a = await account("sylve"),
+    b = await account("titan");
+  const create = async () =>
+    (await (await call("meal-plan", { profileId: a.id, calories: 2000, goal: "maintain" }, a.cookie)).json())
+      .plan;
+  const first = await create(),
+    second = await create();
+  assert.equal(second.items.length, 4);
+  assert.equal(
+    second.items.reduce((sum, i) => sum + i.calories, 0),
+    second.totalCalories,
+  );
+  const del = (pid, cookie, status) =>
+    call("meal-plan?profileId=" + pid + "&id=" + second.id, null, cookie, status, "DELETE");
+  await del(a.id, b.cookie, 403);
+  await del(b.id, b.cookie, 404);
+  await del(a.id, a.cookie, 200);
+  await del(a.id, a.cookie, 404);
+  const remaining = (await (await call("meal-plan?profileId=" + a.id, null, a.cookie)).json()).plans;
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].id, first.id);
+  assert.equal(remaining[0].items.length, 4);
+});
+
+test("Wrapped uses real dates, ignores empty sessions, merges translated exercise names, handles ties", async () => {
+  const a = await account("volcan");
+  const run = a.connected;
+  await run("sync");
+  const { session } = await run("start");
+  await run("finish", { sessionId: session.id });
+  const period = new Date().toISOString().slice(0, 7);
+  assert.equal((await run("wrapped", { period })).sessions, 0);
+  const log = (exerciseName, day, kcal = 10) =>
+    call(
+      "workout-log",
+      {
+        profileId: a.id,
+        category: "strength",
+        exerciseName,
+        duration: 2,
+        caloriesBurned: kcal,
+        logDate: "2024-02-" + day,
+      },
+      a.cookie,
+    );
+  await log("Push-Ups", "01");
+  await log("Pompes", "01");
+  await log("Bench Press", "02");
+  await log("Private custom label", "04");
+  const old = await run("wrapped", { period: "2024-02" });
+  assert.equal(old.favorite, null);
+  assert.equal(old.blocks, 1);
+  assert.equal(old.elapsed, 5);
+  assert.equal(old.energy, 40);
+  assert.equal(old.sessions, 0);
+  await log("Pompes", "29");
+  const rec = await run("wrapped", { period: "2024-02" });
+  assert.equal(rec.favorite, "c1");
+  assert.equal(rec.energy, 50);
+  assert.equal(rec.blocks, 2);
+  const year = await run("wrapped", { period: "2024" });
+  assert.equal(year.blocks, 1);
+  assert.equal(year.elapsed, 12);
+  await run("memory", {
+    period: "2024-02",
+    metrics: ["regularity", "favorite", "extra"],
+    lines: ["regularity 2/5", "favorite c1"],
+  });
+  assert.deepEqual((await run("memories"))[0].card.lines, ["regularity 2/5", "favorite c1"]);
+});
+test("Circuit challenge requires a completed score and consent", async () => {
+  const a = await account("flamme"),
+    b = await account("titan");
+  for (const u of [a, b]) await u.connected("sync");
+  const invite = await a.crew("enable", { alias: "First" });
+  await b.crew("enable", { alias: "Second" });
+  await b.crew("invite", { code: invite.code });
+  await a.crew("accept", { other: b.id });
+  const group = (await a.crew("create", { title: "Workshop", emblem: "✦" })).groups[0];
+  await b.crew("join", { code: group.code });
+  const challenge = (await a.crew("publish", { group: group.id, kind: "challenge", mode: "score" })).posts[0];
+  const post = { group: group.id, post: challenge.id };
+  await b.crew("contribute", { ...post, consent: true }, 400);
+  await b.connected("game", { game: "circuit", ms: 375 });
+  await b.crew("contribute", post, 400);
+  await b.crew("contribute", { ...post, consent: true });
+  const room = await a.crew("room", { group: group.id });
+  assert.equal(room.posts.find((r) => r.parent === challenge.id).body, "circuit 375");
+});
+
+test("exercise entries use one mode, server tempo and independent active minutes", async () => {
+  const { id, cookie, connected: run } = await account("titan");
+  await run("sync");
+  const sessionId = (await run("start")).session.id;
+  const reps = { mode: "reps", exercise: "a1", sets: 3, reps: "10", sessionId, lang: "fr" };
+  const timed = {
+    mode: "time",
+    exercise: "ca8",
+    sets: null,
+    duration: 2.5,
+    reps: "2.5 min",
+    sessionId,
+    lang: "fr",
+  };
+  for (const entry of [
+    { ...reps, sets: 0 },
+    { ...reps, reps: "0" },
+    { ...reps, reps: "1.5" },
+    { ...reps, exercise: "ca1" },
+    { ...timed, exercise: "a1" },
+    { ...timed, duration: -1 },
+    { ...timed, sets: 3 },
+  ])
+    await run("log", entry, 400);
+  await run("log", reps);
+  await run("log", { ...reps, duration: 400 });
+  await run("log", timed);
+  assert.equal((await run("sync")).session.count, 3);
+  await run("finish", { sessionId });
+  const rows = (await (await call("workout-log?profileId=" + id, null, cookie)).json()).logs;
+  assert.equal(rows.length, 3);
+  for (const row of rows.filter((e) => e.exerciseName === "Curl Biceps")) {
+    assert.equal(row.reps, "10");
+    assert.equal(row.sets, 3);
+    assert.equal(row.duration, 2);
+    assert.equal(row.caloriesBurned, 8);
+  }
+  assert.equal(rows.filter((e) => e.exerciseName === "Curl Biceps").length, 2);
+  const dance = rows.find((e) => e.exerciseName === "Danse sans saut");
+  assert.equal(dance.sets, null);
+  assert.equal(dance.reps, "2.5 min");
+  assert.equal(dance.caloriesBurned, 14);
+});
+
+test("monthly Wrapped is activity-gated, private and shown only once across devices", async () => {
+  const a = await account("nova"),
+    b = await account("titan");
+  const now = new Date();
+  const period = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+  const monthly = async (user, body = {}) =>
+    (
+      await call("connected", { op: "monthly", profileId: user.id, zone: "UTC", ...body }, user.cookie)
+    ).json();
+  await a.connected("sync");
+  assert.equal(await monthly(a), null);
+  const log = async (logDate) =>
+    call(
+      "workout-log",
+      {
+        profileId: a.id,
+        category: "strength",
+        exerciseName: "Pompes",
+        duration: 2,
+        caloriesBurned: 9,
+        logDate,
+      },
+      a.cookie,
+    );
+  await log(now.toISOString().slice(0, 10));
+  assert.equal(await monthly(a), null);
+  await log(period + "-14");
+  const { session } = await a.connected("start");
+  assert.deepEqual(await monthly(a), { retry: true });
+  await a.connected("finish", { sessionId: session.id });
+  const claims = await Promise.all([monthly(a), monthly(a)]);
+  assert.equal(claims.filter((c) => c.retry).length, 1);
+  const view = claims.find((c) => c.receipt);
+  assert.equal(view.period, period);
+  assert.equal(view.recap.energy, 9);
+  assert.deepEqual(view.recap, await a.connected("wrapped", { period }));
+  await call("connected", { op: "monthly", profileId: a.id }, b.cookie, 403);
+  await b.connected("wrappedOpened", { receipt: view.receipt }, 404);
+  assert.equal(await monthly(b), null);
+  for (let n = 0; n < 2; n++)
+    assert.equal((await a.connected("wrappedOpened", { receipt: view.receipt })).ok, true);
+  assert.equal(await monthly(a), null);
+  assert.deepEqual(await a.connected("memories"), []);
+  assert.deepEqual(view.recap, await a.connected("wrapped", { period }));
+  await call("cron/robot", null, a.cookie, 401);
+});

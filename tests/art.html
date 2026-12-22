@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:"
+  />
+  <title>Go Beyond · The Connected Update</title>
+  <style>
+    /*FONT*/
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0b0c21;
+      color: #f6eeff;
+      margin: 0 auto;
+      width: min(100%, 1170px);
+      padding: 30px;
+      font:
+        15px system-ui,
+        sans-serif;
+    }
+    header,
+    form {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    .pixel,
+    button {
+      font-family: "Beyond Bits", monospace;
+      font-weight: 400;
+      text-shadow: 0 3px #0e1028;
+    }
+    h1 {
+      font-size: clamp(22px, 3vw, 36px);
+      margin: 7px 0 0;
+    }
+    .pixel {
+      color: #8bf9ec;
+      font-size: 19px;
+    }
+    small {
+      color: #c3b9df;
+      font: 13px monospace;
+    }
+    button,
+    select {
+      font-size: 16px;
+      min-height: 44px;
+      background: #232749;
+      color: #f6efff;
+      border: 2px solid #575683;
+      box-shadow: 0 4px #15132a;
+      border-radius: 4px;
+      padding: 8px 13px;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: #fca3c1;
+    }
+    form {
+      justify-content: flex-start;
+      margin: 22px 0 26px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid #38395c;
+    }
+    form button {
+      margin-left: auto;
+      background: #b8a0fe;
+      color: #130f2e;
+      border-color: #deceff;
+      text-shadow: none;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+    }
+    section {
+      min-width: 0;
+      background: linear-gradient(180deg, var(--shade) -40%, #1d1b40 22%, #161630);
+      border: 1px solid #383956;
+      border-top: 4px solid var(--hi);
+      border-radius: 4px;
+      padding-bottom: 12px;
+    }
+    h2 {
+      font-size: clamp(18px, 2vw, 24px);
+      text-align: center;
+      margin: 15px 0 1px;
+      color: var(--hi);
+    }
+    figure {
+      margin: 0 6px;
+      padding: 4px 0 8px;
+      display: grid;
+      justify-items: center;
+    }
+    figure + figure {
+      border-top: 1px solid #383957;
+    }
+    canvas {
+      image-rendering: pixelated;
+      width: min(100%, 144px);
+      aspect-ratio: 1;
+    }
+    figcaption {
+      font-size: 14px;
+      color: #ddd9ee;
+    }
+    b {
+      font: 13px monospace;
+      color: var(--hi);
+    }
+    footer {
+      margin-top: 24px;
+      text-align: center;
+    }
+    @media (max-width: 930px) {
+      main {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    @media (max-width: 550px) {
+      body {
+        padding: 16px;
+      }
+      main {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      select {
+        flex: 1;
+        min-width: 120px;
+      }
+      form button {
+        margin: 0;
+      }
+      form {
+        gap: 8px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <div class="pixel">GO BEYOND</div>
+      <h1>THE CONNECTED UPDATE</h1>
+    </div>
+    <button id="locale">EN</button>
+  </header>
+  <form onsubmit="return false;">
+    <select id="pose"></select
+    ><select id="item"></select
+    ><select id="season"></select
+    ><button type="button" id="toggle"></button>
+  </form>
+  <main></main>
+  <footer><span class="pixel">Go further. Together.</span></footer>
+  <script>
+    const modules = {};
+    /*MODULES*/
+    const { robots, palettes, equip, items, season } = modules["./model"];
+    const { paint } = modules["./pixel"];
+    const { stages, objects, labels } = modules["./copy"];
+    const poses = {
+      press: ["Développé", "Shoulder press"],
+      squat: ["Squats", "Squats"],
+      plank: ["Gainage", "Plank"],
+      idle: ["Attente", "Idle"],
+      wave: ["Salut", "Wave"],
+      joy: ["Célébration", "Celebrate"],
+      walk: ["Marche", "Walk"],
+      run: ["Course", "Run"],
+      rest: ["Repos", "Rest"],
+      water: ["Hydratation", "Hydration"],
+      curl: ["Curl biceps", "Biceps curl"],
+      breathe: ["Reprise du souffle", "Catching breath"],
+      warm: ["Échauffement", "Warm-up"],
+      stretch: ["Étirements", "Stretch"],
+      pull: ["Tractions", "Pull-ups"],
+      bench: ["Développé couché", "Bench press"],
+      push: ["Pompes", "Push-ups"],
+      crunch: ["Abdominaux", "Crunches"],
+      cook: ["Cuisine", "Cook"],
+      think: ["Réflexion", "Think"],
+      surprise: ["Surprise", "Surprise"],
+    };
+    const find = (id) => document.getElementById(id);
+    let lang = "fr",
+      paused = matchMedia("(prefers-reduced-motion: reduce)").matches,
+      t = 0;
+    const faces = [];
+    for (const robot of robots) {
+      const section = document.createElement("section");
+      section.style.setProperty("--hi", palettes[robot][0]);
+      section.style.setProperty("--shade", palettes[robot][3]);
+      const title = document.createElement("h2");
+      title.textContent = robot;
+      section.append(title);
+      for (let stage = 1; stage <= 4; stage++) {
+        const figure = document.createElement("figure");
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 144;
+        const caption = document.createElement("figcaption");
+        const context = canvas.getContext("2d");
+        context.scale(2, 2);
+        context.translate(36, 38);
+        faces.push({ robot, stage, caption, context });
+        figure.append(canvas, caption);
+        section.append(figure);
+      }
+      document.querySelector("main").append(section);
+    }
+    function options(id, label, values) {
+      const select = find(id);
+      select.setAttribute("aria-label", label);
+      const old = select.value;
+      select.replaceChildren(...Object.entries(values).map(([v, name]) => new Option(name, v)));
+      if (old in values) select.value = old;
+      select.onchange = draw;
+    }
+    function translate() {
+      const fr = lang === "fr";
+      document.documentElement.lang = lang;
+      find("locale").textContent = fr ? "EN" : "FR";
+      options(
+        "pose",
+        fr ? "Mouvement" : "Movement",
+        Object.fromEntries(Object.entries(poses).map(([k, v]) => [k, v[fr ? 0 : 1]])),
+      );
+      options("item", fr ? "Objet" : "Item", {
+        "": fr ? "Sans accessoire" : "No equipment",
+        ...objects[lang],
+      });
+      options("season", fr ? "Saison" : "Season", labels[lang].seasons);
+      find("toggle").textContent = paused ? (fr ? "Animer" : "Animate") : "Pause";
+      for (const { robot, stage, caption } of faces) {
+        const level = document.createElement("b");
+        level.textContent = "0" + stage;
+        caption.replaceChildren(level, " · " + stages[robot][lang][stage - 1]);
+      }
+    }
+    function draw() {
+      const item = find("item").value,
+        gear = item ? equip({}, item) : {};
+      for (const { robot, stage, context } of faces) {
+        context.clearRect(-36, -38, 72, 72);
+        paint(context, { robot, stage, gear }, t, find("pose").value, Number(find("season").value));
+      }
+    }
+    translate();
+    find("season").value = String(season());
+    draw();
+    find("locale").onclick = () => {
+      lang = lang === "fr" ? "en" : "fr";
+      translate();
+    };
+    find("toggle").onclick = () => {
+      paused = !paused;
+      translate();
+    };
+    setInterval(() => {
+      if (!paused && !document.hidden) {
+        t++;
+        draw();
+      }
+    }, 100);
+  </script>
+</html>

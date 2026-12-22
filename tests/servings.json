@@ -1,0 +1,22 @@
+{
+  "chicken_breast": ["grilled",100],
+  "apple": ["apple",182],
+  "salmon": ["grillsalmon",100],
+  "cod": ["bakedcod",100],
+  "egg": ["hard",50],
+  "almonds": ["almond",28],
+  "tuna": ["tuna",100],
+  "tofu": ["tofu",126],
+  "banana": ["banana",118],
+  "avocado": ["avocado",150],
+  "rice": ["rice",158],
+  "brown_rice": ["brown",195],
+  "quinoa": ["quinoa",185],
+  "greek_yogurt": ["yog",170],
+  "peanut_butter": ["pb",32],
+  "lentils": ["lentil",198],
+  "broccoli": ["broc",156],
+  "olive_oil": ["olive",14],
+  "soy_sauce": ["soy",16],
+  "skim_milk": ["skim",245]
+}
