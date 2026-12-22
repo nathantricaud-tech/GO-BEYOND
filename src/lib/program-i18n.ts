@@ -35,8 +35,8 @@ export const PROGRAM_FR: Record<string, ProgramTranslation> = {
     },
   },
   p3: {
-    name: "HIIT Brûle-Graisses",
-    description: "Intervalles à haute intensité pour maximiser la dépense calorique. Séances courtes, résultats maximaux.",
+    name: "Cardio fractionné",
+    description: "Alterne effort et récupération. Marche ou prolonge le repos si nécessaire.",
     duration: "6 semaines",
     days: {
       "HIIT Circuit A": "Circuit HIIT A",
@@ -46,8 +46,8 @@ export const PROGRAM_FR: Record<string, ProgramTranslation> = {
     },
   },
   p4: {
-    name: "Entraînement Maison (Sans Matériel)",
-    description: "Programme complet utilisant uniquement ton poids du corps. Pas besoin de salle. Parfait à la maison ou en voyage.",
+    name: "Maison avec appui stable",
+    description: "Exercices au poids du corps avec un appui stable pour les dips. Adapte les mouvements à ton niveau.",
     duration: "8 semaines",
     days: {
       "Upper Body": "Haut du Corps",
@@ -70,8 +70,8 @@ export const PROGRAM_FR: Record<string, ProgramTranslation> = {
 };
 
 const EN: Record<string, {name:string; description:string; sessions:string[]}> = {
-  hp1: {"name":"Home — No equipment","description":"Three full-body sessions each week, ideal for beginners and travel.","sessions":["Full body A","Full body B","Full body C"]},
-  hp2: {"name":"Home — HIIT","description":"Short, high-intensity cardio circuits without equipment.","sessions":["Cardio HIIT","Full-body HIIT"]},
+  hp1: {"name":"Home — Full body with a stable step","description":"Bodyweight exercises with a stable step and support for incline push-ups.","sessions":["Full body A","Full body B","Full body C"]},
+  hp2: {"name":"Home — HIIT","description":"Two bodyweight circuits. Allow rest days and extend recovery as needed.","sessions":["Cardio HIIT","Full-body HIIT"]},
   hp3: {"name":"Home — Gentle strength","description":"Short, moderate sessions that pair well with walking.","sessions":["Gentle strength","Mobility and core","Light full body"]},
   hp4: {"name":"Home — Chair and wall","description":"A gradual introduction to movement using a chair and a wall.","sessions":["Lower body and core","Upper body and core"]},
   p6: {"name":"Full-body conditioning","description":"Light weights and higher repetitions for the whole body.","sessions":["Upper body","Lower body","Full-body circuit"]},

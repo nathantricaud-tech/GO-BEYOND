@@ -1,11 +1,15 @@
 "use client";
+import dynamic from "next/dynamic";
+const RecipeFacts=dynamic(()=>import("./RecipeFacts"));
+import {useCopy} from "./connected/Hub";
+import {ui} from "@/lib/ui-copy";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Dish from "./Dish";
 import ModalPortal from "./ModalPortal";
 import { recipes as allRecipes, type Recipe } from "@/lib/nutrition";
 import { getRecipeVisual } from "@/lib/recipe-visuals";
-import { translateRecipe } from "@/lib/recipe-i18n";
+import { translateRecipe, displayPlanName, displayPlanDescription, mealLabels } from "@/lib/recipe-i18n";
 import { useLang } from "@/lib/i18n";
 
 interface Profile {
@@ -38,7 +42,18 @@ interface MealPlan {
 }
 
 export default function MealPlanner({ profile }: { profile: Profile }) {
-  const { lang } = useLang();
+  const { lang } = useLang(),{tr}=useCopy();
+  const [confirmId,confirm]=useState<number|null>(null),[deleting,remove]=useState(false),[failed,fail]=useState(false);
+  async function deletePlan(id:number){
+    if(id!==confirmId||deleting)return;
+    remove(true);fail(false);
+    try{
+      const res=await fetch(`/api/meal-plan?profileId=${profile.id}&id=${id}`,{method:"DELETE"});
+      if(!res.ok&&res.status!==404)throw Error();
+      setPlans(current=>current.filter(plan=>plan.id!==id));confirm(null);
+      setExpandedPlan(current=>current===id?null:current);
+    }catch{fail(true)}finally{remove(false)}
+  }
   const recipesByName = useMemo(() => {
     const map = new Map<string, Recipe>();
     for (const r of allRecipes) map.set(r.name, r);
@@ -58,18 +73,18 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
   const fetchPlans = useCallback(async () => {
     try {
       const res = await fetch(`/api/meal-plan?profileId=${profile.id}`);
+      if(!res.ok)throw Error();
       const data = await res.json();
+      fail(false);
       setPlans(data.plans || []);
-    } catch (error) {
-      console.error("Error fetching plans:", error);
+    } catch {
+      fail(true);
     } finally {
       setLoading(false);
     }
   }, [profile.id]);
 
-  useEffect(() => {
-    fetchPlans();
-  }, [fetchPlans]);
+  useEffect(() => { void Promise.resolve().then(fetchPlans); }, [fetchPlans]);
 
   const generatePlan = async () => {
     setGenerating(true);
@@ -83,11 +98,10 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
           goal: profile.goal,
         }),
       });
-      if (res.ok) {
-        await fetchPlans();
-      }
-    } catch (error) {
-      console.error("Error generating plan:", error);
+      if(!res.ok)throw Error();
+      const {plan}=await res.json();setPlans(cur=>[plan,...cur]);fail(false);setExpandedPlan(plan.id);confirm(null);
+    } catch {
+      fail(true);
     } finally {
       setGenerating(false);
     }
@@ -100,33 +114,14 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
     snack: "🍪",
   };
 
-  const mealTypeLabels: Record<string, string> = lang === "fr"
-    ? { breakfast: "Petit-déj", lunch: "Déjeuner", dinner: "Dîner", snack: "Collation" }
-    : { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
-
-  const PLAN_NAME_EN: Record<string, string> = {
-    "Plan Prise de Muscle": "Muscle Building Plan",
-    "Plan Perte de Poids": "Weight Loss Plan",
-    "Plan Équilibré": "Balanced Plan",
-  };
-  const displayPlanName = (name: string) => (lang === "fr" ? name : PLAN_NAME_EN[name] || name);
-
-  const DESC_RE = /Plan sur mesure ~(\d+) kcal\/jour \(cible (\d+) kcal\)\. Objectif macros ?: (\d+)g protéines, (\d+)g glucides, (\d+)g lipides\./;
-  const displayPlanDescription = (description: string | null) => {
-    if (!description) return "";
-    if (lang === "fr") return description;
-    const m = description.match(DESC_RE);
-    if (!m) return description;
-    const [, total, target, protein, carbs, fat] = m;
-    return `Custom plan ~${total} kcal/day (target ${target} kcal). Macro goals: ${protein}g protein, ${carbs}g carbs, ${fat}g fat.`;
-  };
+  const mealTypeLabels = mealLabels(lang);
 
   const goalInfo =
     profile.goal === "lose_weight"
-      ? { label: lang === "fr" ? "Perte de poids" : "Weight Loss", gradient: "from-blue-500 to-cyan-500", emoji: "📉" }
+      ? { label: ui(lang,"MealPlanner.weight_loss"), gradient: "from-blue-500 to-cyan-500", emoji: "📉" }
       : profile.goal === "gain_muscle"
-      ? { label: lang === "fr" ? "Prise de muscle" : "Muscle Building", gradient: "from-orange-500 to-red-500", emoji: "💪" }
-      : { label: lang === "fr" ? "Maintien" : "Maintenance", gradient: "from-green-500 to-emerald-500", emoji: "⚖️" };
+      ? { label: ui(lang,"MealPlanner.muscle_building"), gradient: "from-orange-500 to-red-500", emoji: "💪" }
+      : { label: ui(lang,"MealPlanner.maintenance"), gradient: "from-green-500 to-emerald-500", emoji: "⚖️" };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -139,32 +134,34 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
               <span className="text-2xl">{goalInfo.emoji}</span>
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Plan alimentaire" : "Meal Planner"}</h2>
+              <h2 className="text-2xl font-bold text-white">{ui(lang,"MealPlanner.meal_planner")}</h2>
               <p className="text-gray-400 text-sm">
-                {profile.dailyCalorieTarget || 2000} kcal/{lang === "fr" ? "jour" : "day"} • {goalInfo.label}
+                {tr("planIntro")}
               </p>
             </div>
           </div>
           <button
             onClick={generatePlan}
-            disabled={generating}
+            disabled={generating||deleting||loading}
             className="btn-primary px-6 py-3 rounded-xl text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {generating ? (
               <>
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                {lang === "fr" ? "Génération..." : "Generating..."}
+                {ui(lang,"MealPlanner.generating")}
               </>
             ) : (
               <>
-                <span>✨</span>
-                {lang === "fr" ? "Générer un plan" : "Generate Plan"}
+                <span aria-hidden="true">✨</span>
+                {ui(lang,"MealPlanner.generate_plan")}
               </>
             )}
           </button>
         </div>
       </div>
 
+      <p className="gb-facts">{tr("portion")}</p>
+      {failed&&<div role="alert">{tr("planError")} <button className="gb-btn" onClick={()=>fetchPlans()}>{tr("retry")}</button></div>}
       {/* Plans List */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
@@ -180,9 +177,9 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
           <div className="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center mb-5">
             <span className="text-5xl">📋</span>
           </div>
-          <h3 className="text-xl font-bold text-white mb-2">{lang === "fr" ? "Aucun Plan Pour l’instant" : "No Meal Plans Yet"}</h3>
+          <h3 className="text-xl font-bold text-white mb-2">{ui(lang,"MealPlanner.no_meal_plans_yet")}</h3>
           <p className="text-gray-400 max-w-sm mx-auto">
-            {lang === "fr" ? "Génère ton premier plan alimentaire personnalisé selon tes objectifs et tes besoins caloriques." : "Generate your first personalized meal plan based on your goals and daily calorie needs."}
+            {ui(lang,"MealPlanner.generate_your_first_personalized_meal_plan")}
           </p>
         </div>
       ) : (
@@ -196,15 +193,15 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
               {/* Plan Header */}
               <button
                 onClick={() => setExpandedPlan(expandedPlan === plan.id ? null : plan.id)}
-                className="w-full p-5 flex items-center justify-between text-left hover:bg-white/5 transition-colors"
+                className="gb-plan-title w-full p-5 flex items-center justify-between text-left hover:bg-white/5 transition-colors"
               >
                 <div className="flex items-center gap-4">
                   <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${goalInfo.gradient}/20 flex items-center justify-center`}>
                     <span className="text-2xl">📋</span>
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-white">{displayPlanName(plan.name)}</h3>
-                    <p className="text-sm text-gray-500 mt-0.5 max-w-md truncate">{displayPlanDescription(plan.description)}</p>
+                    <h3 className="text-lg font-bold text-white">{displayPlanName(plan.name,lang)}</h3>
+                    <p className="text-sm text-gray-500 mt-0.5 max-w-md">{plan.description ? displayPlanDescription(plan.description,lang):"≈ "+plan.totalCalories+" kcal"}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
@@ -221,16 +218,26 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
                 </div>
               </button>
 
+              <div className="px-5 pb-4">
+              {confirmId===plan.id?<div role="group" className="gb-stack">
+               <p>{tr("deletePlanConfirm")}</p>
+               <div className="gb-row">
+               <button className="gb-btn" disabled={deleting} onClick={()=>confirm(null)}>{tr("cancel")}</button>
+               <button className="gb-btn" disabled={deleting} onClick={()=>deletePlan(plan.id)}>{tr("deleteNow")}</button>
+               </div></div>:
+               <button className="gb-btn" disabled={deleting||generating} onClick={()=>confirm(plan.id)}>{tr("deletePlan")}</button>}
+              </div>
               {/* Plan Details */}
               {expandedPlan === plan.id && (
                 <div className="px-5 pb-5 border-t border-white/5 pt-4 animate-fade-in">
+                  {plan.items.some(item=>recipesByName.get(item.foodName)?.calories!==item.calories)&&<p className="gb-facts">{tr("oldPlan")}</p>}
                   {/* Macro Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
                     {[
                       { label: "Calories", value: plan.totalCalories, unit: "kcal", gradient: "from-primary-500 to-emerald-500" },
-                      { label: lang === "fr" ? "Protéines" : "Protein", value: Math.round(plan.totalProtein || 0), unit: "g", gradient: "from-blue-500 to-cyan-500" },
-                      { label: lang === "fr" ? "Glucides" : "Carbs", value: Math.round(plan.totalCarbs || 0), unit: "g", gradient: "from-amber-500 to-orange-500" },
-                      { label: lang === "fr" ? "Lipides" : "Fat", value: Math.round(plan.totalFat || 0), unit: "g", gradient: "from-pink-500 to-rose-500" },
+                      { label: ui(lang,"MealPlanner.protein"), value: Math.round(plan.totalProtein || 0), unit: "g", gradient: "from-blue-500 to-cyan-500" },
+                      { label: ui(lang,"MealPlanner.carbs"), value: Math.round(plan.totalCarbs || 0), unit: "g", gradient: "from-amber-500 to-orange-500" },
+                      { label: ui(lang,"MealPlanner.fat"), value: Math.round(plan.totalFat || 0), unit: "g", gradient: "from-pink-500 to-rose-500" },
                     ].map((stat) => (
                       <div key={stat.label} className="bg-white/5 rounded-xl p-4 text-center">
                         <span className={`text-xl font-bold bg-gradient-to-r ${stat.gradient} bg-clip-text text-transparent`}>
@@ -254,7 +261,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
                           </span>
                           <span className="text-sm font-semibold text-gray-300 capitalize">{mealTypeLabels[type]}</span>
                         </div>
-                        <div className="space-y-1.5 ml-10">
+                        <div className="space-y-1.5 sm:ml-10">
                           {items.map((item) => {
                             const matchedRaw = recipesByName.get(item.foodName);
                             const matchedRecipe = matchedRaw ? translateRecipe(matchedRaw, lang) : null;
@@ -311,9 +318,10 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
               </div>
             </div>
             <div className="p-6">
+              <RecipeFacts id={selectedRecipe.id}/>
               <button
                 onClick={async () => {
-                  await fetch("/api/food-log", {
+                  const saved=await fetch("/api/food-log", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -327,12 +335,13 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
                       logDate: new Date().toISOString().slice(0, 10),
                     }),
                   });
-      window.dispatchEvent(new Event("gb-rank-sync"));
+                  if(!saved.ok)return;
+                  window.dispatchEvent(new Event("gb-rank-sync"));
                   setSelectedRecipe(null);
                 }}
                 className="w-full mb-5 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg shadow-primary-500/25 active:scale-[0.98] transition-all"
               >
-                ➕ Valider ce repas ({selectedRecipe.calories} kcal)
+                ➕ {ui(lang,"MealPlanner.log_this_meal")} ({selectedRecipe.calories} kcal)
               </button>
               <div className="flex items-center gap-4 mb-6 text-sm text-gray-400">
                 <span>⏱️ {selectedRecipe.prepTime}</span>
@@ -340,18 +349,18 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
               <div className="grid grid-cols-3 gap-3 mb-6">
                 <div className="bg-white/5 rounded-xl p-3 text-center">
                   <p className="text-lg font-bold text-white">{selectedRecipe.protein}g</p>
-                  <p className="text-[10px] text-gray-500">{lang === "fr" ? "Protéines" : "Protein"}</p>
+                  <p className="text-[10px] text-gray-500">{ui(lang,"MealPlanner.protein")}</p>
                 </div>
                 <div className="bg-white/5 rounded-xl p-3 text-center">
                   <p className="text-lg font-bold text-white">{selectedRecipe.carbs}g</p>
-                  <p className="text-[10px] text-gray-500">{lang === "fr" ? "Glucides" : "Carbs"}</p>
+                  <p className="text-[10px] text-gray-500">{ui(lang,"MealPlanner.carbs")}</p>
                 </div>
                 <div className="bg-white/5 rounded-xl p-3 text-center">
                   <p className="text-lg font-bold text-white">{selectedRecipe.fat}g</p>
-                  <p className="text-[10px] text-gray-500">{lang === "fr" ? "Lipides" : "Fat"}</p>
+                  <p className="text-[10px] text-gray-500">{ui(lang,"MealPlanner.fat")}</p>
                 </div>
               </div>
-              <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">{lang === "fr" ? "Ingrédients" : "Ingredients"}</h4>
+              <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">{ui(lang,"MealPlanner.ingredients")}</h4>
               <ul className="space-y-1.5 mb-6">
                 {selectedRecipe.ingredients.map((ing, i) => (
                   <li key={i} className="text-sm text-gray-300 flex items-start gap-2">
@@ -359,7 +368,7 @@ export default function MealPlanner({ profile }: { profile: Profile }) {
                   </li>
                 ))}
               </ul>
-              <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">{lang === "fr" ? "Préparation" : "Instructions"}</h4>
+              <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">{ui(lang,"MealPlanner.instructions")}</h4>
               <ol className="space-y-2">
                 {selectedRecipe.instructions.map((step, i) => (
                   <li key={i} className="text-sm text-gray-300 flex items-start gap-3">

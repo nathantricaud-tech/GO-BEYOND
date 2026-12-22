@@ -1,15 +1,19 @@
 "use client";
+import dynamic from "next/dynamic";
+const RecipeFacts=dynamic(()=>import("./RecipeFacts"));
+import {ui} from "@/lib/ui-copy";
 
 import { useState, useEffect, useMemo } from "react";
+import {Banner,useCopy} from "./connected/Hub";
 import Dish from "./Dish";
 import ModalPortal from "./ModalPortal";
 import { recipes as allRecipes, type Recipe } from "@/lib/nutrition";
 import { getRecipeVisual } from "@/lib/recipe-visuals";
-import { translateRecipe } from "@/lib/recipe-i18n";
+import { translateRecipe, mealLabels } from "@/lib/recipe-i18n";
 import { useLang } from "@/lib/i18n";
 
 export default function Recipes({ userGoal, profileId }: { userGoal: string; profileId: number }) {
-  const { lang } = useLang();
+  const { lang } = useLang(),{tr}=useCopy();
   const recipes = useMemo(() => allRecipes.map((r) => translateRecipe(r, lang)), [lang]);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [mealTypeFilter, setMealTypeFilter] = useState<string>("all");
@@ -25,7 +29,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
   async function validateRecipe(recipe: Recipe) {
     setLogging(true);
     try {
-      await fetch("/api/food-log", {
+      const res=await fetch("/api/food-log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -39,6 +43,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
           logDate: new Date().toISOString().slice(0, 10),
         }),
       });
+      if(!res.ok)throw Error();
       window.dispatchEvent(new Event("gb-rank-sync"));
       setLogged((prev) => new Set(prev).add(recipe.id));
     } catch {
@@ -65,13 +70,8 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
     balanced: { bg: "bg-green-500/10", text: "text-green-400", border: "border-green-500/30", gradient: "from-green-500 to-emerald-500" },
   };
 
-  const categoryLabels: Record<string, string> = lang === "fr"
-    ? { lose_weight: "Perte de poids", gain_muscle: "Prise de muscle", balanced: "Équilibré" }
-    : { lose_weight: "Weight Loss", gain_muscle: "Muscle Building", balanced: "Balanced" };
-
-  const mealTypeLabels: Record<string, string> = lang === "fr"
-    ? { breakfast: "Petit-déj", lunch: "Déjeuner", dinner: "Dîner", snack: "Collation" }
-    : { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
+  const categoryLabels: Record<string,string> = {lose_weight:ui(lang,"MealPlanner.weight_loss"),gain_muscle:ui(lang,"MealPlanner.muscle_building"), balanced:ui(lang,"goal.balanced")};
+  const mealTypeLabels = mealLabels(lang);
 
   const mealTypeEmoji: Record<string, string> = {
     breakfast: "🌅",
@@ -87,7 +87,8 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
+      <Banner chef/>
+      <p className="gb-facts">{tr("portion")}</p>
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-amber-600/20 via-orange-600/10 to-red-600/20 p-6 border border-white/10">
         <div className="absolute top-0 right-0 w-40 h-40 bg-amber-500/20 rounded-full blur-3xl" />
         <div className="absolute bottom-0 left-0 w-32 h-32 bg-orange-500/20 rounded-full blur-3xl" />
@@ -97,8 +98,8 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
               <span className="text-2xl">🍳</span>
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Recettes Saines" : "Healthy Recipes"}</h2>
-              <p className="text-amber-300/80 text-sm">{recipes.length} delicious recipes for all meals</p>
+              <h2 className="text-2xl font-bold text-white">{ui(lang,"Recipes.healthy_recipes")}</h2>
+              <p className="text-amber-300/80 text-sm">{recipes.length} {ui(lang,"Recipes.recipes_for_every_meal")}</p>
             </div>
           </div>
         </div>
@@ -111,7 +112,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Rechercher une recette, un ingrédient..."
+          placeholder={ui(lang,"Recipes.recipe_ingredient")}
           className="w-full pl-11 pr-10 py-3 input-modern rounded-2xl text-white placeholder-gray-500 focus:outline-none"
         />
         {searchQuery && (
@@ -122,11 +123,11 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
       {/* Meal Type Filter */}
       <div className="flex gap-2 overflow-x-auto pb-2">
         {[
-          { value: "all", label: lang === "fr" ? "Tout" : "All", emoji: "📖" },
+          { value: "all", label: ui(lang,"Recipes.all"), emoji: "📖" },
           { value: "breakfast", label: mealTypeLabels.breakfast, emoji: "🌅" },
           { value: "lunch", label: mealTypeLabels.lunch, emoji: "☀️" },
           { value: "dinner", label: mealTypeLabels.dinner, emoji: "🌙" },
-          { value: "snack", label: lang === "fr" ? "Collations" : "Snacks", emoji: "🍪" },
+          { value: "snack", label: ui(lang,"Recipes.snacks"), emoji: "🍪" },
         ].map((f) => (
           <button
             key={f.value}
@@ -146,10 +147,10 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
       {/* Category Filter */}
       <div className="flex gap-2 overflow-x-auto">
         {[
-          { value: "all", label: lang === "fr" ? "Tous" : "All Goals" },
-          { value: "lose_weight", label: lang === "fr" ? "📉 Perte de poids" : "📉 Weight Loss" },
+          { value: "all", label: ui(lang,"Recipes.all_goals") },
+          { value: "lose_weight", label: ui(lang,"Recipes.weight_loss") },
           { value: "gain_muscle", label: "💪 Muscle" },
-          { value: "balanced", label: lang === "fr" ? "⚖️ Équilibré" : "⚖️ Balanced" },
+          { value: "balanced", label: ui(lang,"Recipes.balanced") },
         ].map((f) => (
           <button
             key={f.value}
@@ -171,7 +172,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
           <div className="flex items-center gap-2 mb-4">
             <span className="text-lg">✨</span>
             <h3 className="text-sm font-semibold text-primary-400 uppercase tracking-wider">
-              {lang === "fr" ? "Recommandé pour toi" : "Recommended for you"} ({categoryLabels[userGoal] || categoryLabels.balanced})
+              {ui(lang,"Recipes.recommended_for_you")} ({categoryLabels[userGoal] || categoryLabels.balanced})
             </h3>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1 snap-x">
@@ -241,6 +242,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
             </div>
 
             <div className="p-6">
+              <RecipeFacts id={selectedRecipe.id}/>
               {/* Validate button — logs this recipe's calories/macros to today's food diary */}
               <button
                 onClick={() => validateRecipe(selectedRecipe)}
@@ -252,11 +254,11 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
                 }`}
               >
                 {logged.has(selectedRecipe.id) ? (
-                  <>✓ Ajouté à ton suivi du jour</>
+                  <>✓ {ui(lang,"Recipes.added_to_today_s_log")}</>
                 ) : logging ? (
                   "..."
                 ) : (
-                  <>➕ Valider ce repas ({selectedRecipe.calories} kcal)</>
+                  <>➕ {ui(lang,"Recipes.log_this_meal")} ({selectedRecipe.calories} kcal)</>
                 )}
               </button>
 
@@ -268,9 +270,9 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
               {/* Macros */}
               <div className="grid grid-cols-3 gap-3 mb-6">
                 {[
-                  { label: "Protein", value: selectedRecipe.protein, color: "from-blue-500 to-cyan-500" },
-                  { label: "Carbs", value: selectedRecipe.carbs, color: "from-amber-500 to-orange-500" },
-                  { label: "Fat", value: selectedRecipe.fat, color: "from-pink-500 to-rose-500" },
+                  { label: ui(lang,"Recipes.protein"), value: selectedRecipe.protein, color: "from-blue-500 to-cyan-500" },
+                  { label: ui(lang,"Recipes.carbs"), value: selectedRecipe.carbs, color: "from-amber-500 to-orange-500" },
+                  { label: ui(lang,"Recipes.fat"), value: selectedRecipe.fat, color: "from-pink-500 to-rose-500" },
                 ].map((macro) => (
                   <div key={macro.label} className="bg-white/5 rounded-2xl p-4 text-center">
                     <span className={`text-xl font-bold bg-gradient-to-r ${macro.color} bg-clip-text text-transparent`}>
@@ -284,7 +286,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
               {/* Ingredients */}
               <div className="mb-6">
                 <h4 className="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <span>🥗</span> {lang === "fr" ? "Ingrédients" : "Ingredients"}
+                  <span>🥗</span> {ui(lang,"Recipes.ingredients")}
                 </h4>
                 <ul className="space-y-2">
                   {selectedRecipe.ingredients.map((ing, i) => (
@@ -299,7 +301,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
               {/* Instructions */}
               <div>
                 <h4 className="text-sm font-semibold text-gray-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <span>👨‍🍳</span> {lang === "fr" ? "Préparation" : "Instructions"}
+                  <span>👨‍🍳</span> {ui(lang,"Recipes.instructions")}
                 </h4>
                 <ol className="space-y-3">
                   {selectedRecipe.instructions.map((step, i) => (
@@ -321,7 +323,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
       {/* Results Count */}
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500">
-          {filteredRecipes.length} recipe{filteredRecipes.length !== 1 ? "s" : ""} found
+          {ui(lang,"Recipes.recipes")} · {filteredRecipes.length}
         </p>
       </div>
 
@@ -379,8 +381,8 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
       {filteredRecipes.length === 0 && (
         <div className="text-center py-16 glass rounded-2xl">
           <span className="text-5xl block mb-4">🔍</span>
-          <p className="text-gray-300 font-medium">{lang === "fr" ? "Aucune recette ne correspond à tes filtres" : "No recipes match your filters"}</p>
-          <p className="text-gray-500 text-sm mt-2">{lang === "fr" ? "Essaie d’ajuster ta sélection" : "Try adjusting your selection"}</p>
+          <p className="text-gray-300 font-medium">{ui(lang,"Recipes.no_recipes_match_your_filters")}</p>
+          <p className="text-gray-500 text-sm mt-2">{ui(lang,"Recipes.try_adjusting_your_selection")}</p>
           <button
             onClick={() => {
               setCategoryFilter("all");
@@ -388,7 +390,7 @@ export default function Recipes({ userGoal, profileId }: { userGoal: string; pro
             }}
             className="mt-4 px-4 py-2 bg-primary-500/20 text-primary-400 rounded-lg text-sm hover:bg-primary-500/30 transition-colors"
           >
-            Clear filters
+            {ui(lang,"Recipes.clear_filters")}
           </button>
         </div>
       )}

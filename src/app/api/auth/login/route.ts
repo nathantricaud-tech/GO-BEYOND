@@ -5,7 +5,9 @@ import { eq } from "drizzle-orm";
 import { verifyPassword, createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
-  const { email, password } = await req.json();
+  const { email, password } = await req.json().catch(()=>({})) ?? {};
+  if (typeof email !== "string" || email.length > 255 || typeof password !== "string" || password.length > 1024)
+    return NextResponse.json({error:"invalid"}, {status:400});
   const normalizedEmail = String(email || "").trim().toLowerCase();
 
   const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail));

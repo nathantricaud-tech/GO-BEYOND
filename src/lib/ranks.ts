@@ -1,18 +1,6 @@
-/**
- * GO BEYOND rank system.
- *
- * Each day the user logs at least one meal AND at least one workout counts
- * as a "full assiduity day" (+10 pts). A day with only one of the two
- * counts as a "partial day" (+4 pts). Points accumulate for life — nothing
- * is ever lost, so progression is a genuine long-term history, not a
- * resettable streak.
- *
- * The gap between ranks grows on purpose: climbing from Fer to Bronze only
- * takes ~4 full days, but reaching HERO takes a few months — and PLUS ULTRA,
- * the secret rank beyond HERO, is a true long-term grind (~2 years of daily
- * assiduity) fixed at exactly 9000 points. Going beyond your limit — Plus Ultra.
+/** Rank thresholds and daily point values from Arcade Seasons.
+ * Active dates count once per category. Breaks never subtract points.
  */
-
 export interface RankDef {
   key: string;
   name: string;
@@ -26,9 +14,7 @@ const NUTRITION_DAY_POINTS = 7;
 const FULL_DAY_POINTS = WORKOUT_DAY_POINTS + NUTRITION_DAY_POINTS; // both logged same day
 export const QUEST_BONUS_POINTS = 3;
 
-// Consecutive "full days" required to climb from each rank to the next.
-// 10 gaps for 11 ranks. The last gap is deliberately huge — PLUS ULTRA sits
-// at exactly 9000 points, a legendary long-haul goal beyond HERO.
+// Gaps are expressed in full-day equivalents. No streak is required.
 const DAY_GAPS = [4, 5, 6, 8, 10, 14, 19, 27, 40, 767];
 
 function buildThresholds(): number[] {

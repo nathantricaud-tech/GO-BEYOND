@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import {foodNames,portionFR} from "@/lib/food-i18n";
 import { foodDatabase } from "@/lib/food-db";
 
 export async function POST(request: NextRequest) {
@@ -6,14 +7,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { query } = body;
 
-    if (!query) {
+    if (typeof query!=="string"||!query.trim()||query.length>120) {
       return NextResponse.json(
         { error: "query is required" },
         { status: 400 }
       );
     }
 
-    const searchTerm = query.toLowerCase().trim();
+    const normalize=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replaceAll("œ","oe");
+    const searchTerm = normalize(query.trim());
     const searchWords = searchTerm.split(/[\s_-]+/);
 
     // Score-based search for better matching
@@ -21,7 +23,9 @@ export async function POST(request: NextRequest) {
       .map(([key, food]) => {
         let score = 0;
         const keyLower = key.toLowerCase();
-        const nameLower = food.name.toLowerCase();
+        const french=foodNames[key]??food.name;
+        const nameLower = normalize(food.name+" "+french);
+        if(normalize(french)===searchTerm||normalize(food.name)===searchTerm)score+=100;
         const categoryLower = food.category.toLowerCase();
 
         // Exact match on key = highest score
@@ -55,13 +59,13 @@ export async function POST(request: NextRequest) {
 
         return {
           food: {
-            name: food.name,
+            name: body.lang==="fr"?french:food.name,
             calories: food.calories,
             protein: food.protein,
             carbs: food.carbs,
             fat: food.fat,
             fiber: food.fiber,
-            serving: food.serving,
+            serving: body.lang==="fr"?portionFR(food.serving):food.serving,
             category: food.category,
             emoji: food.emoji,
             key,

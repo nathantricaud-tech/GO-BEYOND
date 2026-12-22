@@ -1,4 +1,5 @@
 "use client";
+import {ui} from "@/lib/ui-copy";
 import { Pixel } from "./Pixels";
 
 import { useState, useEffect, useCallback } from "react";
@@ -47,9 +48,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
     }
   }, [profile.id]);
 
-  useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
+  useEffect(() => { void Promise.resolve().then(fetchLogs); }, [fetchLogs]);
 
   const deleteEntry = async (logId: number) => {
     try {
@@ -64,7 +63,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
   const formatLogDate = (dateStr: string) => {
     try {
       const d = new Date(dateStr + "T00:00:00");
-      return d.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-US", { day: "numeric", month: "short", year: "numeric" });
+      return d.toLocaleDateString(ui(lang,"WeightTracker.en_us"), { day: "numeric", month: "short", year: "numeric" });
     } catch {
       return dateStr;
     }
@@ -74,7 +73,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
     setAdding(true);
     try {
       const today = new Date().toISOString().split("T")[0];
-      await fetch("/api/weight-log", {
+      const response=await fetch("/api/weight-log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -83,6 +82,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
           logDate: today,
         }),
       });
+      if(!response.ok)throw Error();
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 2000);
       await fetchLogs();
@@ -119,8 +119,8 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
               <span className="text-2xl"><Pixel name="progress" size={28}/></span>
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Suivi du poids" : "Weight Tracker"}</h2>
-              <p className="text-teal-300/80 text-sm">{lang === "fr" ? "Suis ta progression dans le temps" : "Track your progress over time"}</p>
+              <h2 className="text-2xl font-bold text-white">{ui(lang,"WeightTracker.weight_tracker")}</h2>
+              <p className="text-teal-300/80 text-sm">{ui(lang,"WeightTracker.track_your_progress_over_time")}</p>
             </div>
           </div>
         </div>
@@ -133,7 +133,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
             <span className="text-2xl"><Pixel name="weight" size={28}/></span>
           </div>
           <span className="text-2xl font-bold text-white">{latestWeight}</span>
-          <p className="text-xs text-gray-500 mt-1">{lang === "fr" ? "Actuel" : "Current"} (kg)</p>
+          <p className="text-xs text-gray-500 mt-1">{ui(lang,"WeightTracker.current")} (kg)</p>
         </div>
         {profile.targetWeight && (
           <div className="glass rounded-2xl p-5 text-center card-hover">
@@ -141,7 +141,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
               <span className="text-2xl">🎯</span>
             </div>
             <span className="text-2xl font-bold text-primary-400">{profile.targetWeight}</span>
-            <p className="text-xs text-gray-500 mt-1">{lang === "fr" ? "Objectif" : "Target"} (kg)</p>
+            <p className="text-xs text-gray-500 mt-1">{ui(lang,"WeightTracker.target")} (kg)</p>
           </div>
         )}
         <div className="glass rounded-2xl p-5 text-center card-hover">
@@ -155,7 +155,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
           }`}>
             {weightChange > 0 ? "+" : ""}{weightChange.toFixed(1)}
           </span>
-          <p className="text-xs text-gray-500 mt-1">{lang === "fr" ? "Évolution" : "Change"} (kg)</p>
+          <p className="text-xs text-gray-500 mt-1">{ui(lang,"WeightTracker.change")} (kg)</p>
         </div>
         {profile.targetWeight && (
           <div className="glass rounded-2xl p-5 text-center card-hover">
@@ -165,7 +165,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
             <span className="text-2xl font-bold text-amber-400">
               {Math.max(0, Math.min(100, progress)).toFixed(0)}%
             </span>
-            <p className="text-xs text-gray-500 mt-1">{lang === "fr" ? "Progression" : "Progress"}</p>
+            <p className="text-xs text-gray-500 mt-1">{ui(lang,"WeightTracker.progress")}</p>
           </div>
         )}
       </div>
@@ -174,7 +174,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
       <div className="glass rounded-2xl p-6">
         <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
           <span className="w-6 h-6 rounded-lg bg-primary-500/20 flex items-center justify-center text-xs">+</span>
-          Log Today&apos;s Weight
+          {ui(lang,"WeightTracker.log_today_s_weight")}
         </h3>
         
         {showSuccess ? (
@@ -185,7 +185,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <span className="font-semibold">{lang === "fr" ? "Poids enregistré avec succès !" : "Weight logged successfully!"}</span>
+              <span className="font-semibold">{ui(lang,"WeightTracker.weight_logged_successfully")}</span>
             </div>
           </div>
         ) : (
@@ -233,7 +233,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
       <div className="glass rounded-2xl p-6">
         <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
           <span className="w-6 h-6 rounded-lg bg-blue-500/20 flex items-center justify-center text-xs">📈</span>
-          Weight History
+          {ui(lang,"WeightTracker.weight_history")}
         </h3>
         
         {loading ? (
@@ -245,8 +245,8 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
             <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-gray-800 to-gray-900 flex items-center justify-center mb-4">
               <span className="text-4xl">📈</span>
             </div>
-            <p className="text-gray-300 font-medium">{lang === "fr" ? "Aucune pesée pour l’instant" : "No weight entries yet"}</p>
-            <p className="text-gray-500 text-sm mt-2">{lang === "fr" ? "Commence à te peser pour voir ton graphique de progression" : "Start logging to see your progress chart"}</p>
+            <p className="text-gray-300 font-medium">{ui(lang,"WeightTracker.no_weight_entries_yet")}</p>
+            <p className="text-gray-500 text-sm mt-2">{ui(lang,"WeightTracker.start_logging_to_see_your_progress")}</p>
           </div>
         ) : (
           <div>
@@ -373,7 +373,7 @@ export default function WeightTracker({ profile, onWeightLogged }: { profile: Pr
                     <span className="text-sm font-semibold text-white">{log.weight} kg</span>
                     <button
                       onClick={() => deleteEntry(log.id)}
-                      aria-label={lang === "fr" ? "Supprimer cette pesée" : "Delete this entry"}
+                      aria-label={ui(lang,"WeightTracker.delete_this_entry")}
                       className="w-7 h-7 rounded-full flex items-center justify-center text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition-colors opacity-60 group-hover:opacity-100 active:scale-90"
                     >
                       ✕

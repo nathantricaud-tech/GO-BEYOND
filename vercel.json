@@ -4,5 +4,11 @@
       "path": "/api/cron/robot",
       "schedule": "0 16 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/the-connected-update": false
+    }
+  },
+  "buildCommand": "npm run build && node scripts/prepare-connected.mjs"
 }

@@ -1,3 +1,4 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { foodLogs } from "@/db/schema";
@@ -7,6 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
+    if (!profileId || !await owner(request,profileId)) return forbidden();
     const date = searchParams.get("date");
 
     if (!profileId) {
@@ -40,6 +42,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (!body?.profileId || !await owner(request,body?.profileId)) return forbidden();
     const { profileId, foodName, calories, protein, carbs, fat, fiber, servingSize, mealType, logDate } = body;
 
     const result = await db
@@ -72,12 +75,14 @@ export async function DELETE(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
+    const profile = await owner(request);
+    if (!profile) return forbidden();
 
     if (!id) {
       return NextResponse.json({ error: "id is required" }, { status: 400 });
     }
 
-    await db.delete(foodLogs).where(eq(foodLogs.id, parseInt(id)));
+    await db.delete(foodLogs).where(and(eq(foodLogs.id, parseInt(id)), eq(foodLogs.profileId, profile.id)));
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Error deleting food log:", error);

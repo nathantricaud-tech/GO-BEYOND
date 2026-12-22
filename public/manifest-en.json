@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "scope": "/",
+  "lang": "en",
+  "name": "GO BEYOND · The Connected Update",
+  "short_name": "GO BEYOND",
+  "description": "Your training, recipes and progress with your robot companion.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#21153b",
+  "theme_color": "#21153b",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icons/arcade-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/arcade-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/arcade-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

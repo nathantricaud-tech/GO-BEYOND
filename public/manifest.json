@@ -1,5 +1,8 @@
 {
-  "name": "GO BEYOND — Fitness & Nutrition",
+  "id": "/",
+  "scope": "/",
+  "lang": "fr",
+  "name": "GO BEYOND · The Connected Update",
   "short_name": "GO BEYOND",
   "description": "Programmes, recettes et suivi de progression personnalisés.",
   "start_url": "/",

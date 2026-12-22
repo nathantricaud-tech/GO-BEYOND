@@ -1,12 +1,14 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { weightLogs, userProfiles } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
+    if (!profileId || !await owner(request,profileId)) return forbidden();
 
     if (!profileId) {
       return NextResponse.json(
@@ -37,6 +39,7 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     const profileId = searchParams.get("profileId");
+    if (!profileId || !await owner(request,profileId)) return forbidden();
 
     if (!id || !profileId) {
       return NextResponse.json({ error: "id and profileId are required" }, { status: 400 });
@@ -44,7 +47,7 @@ export async function DELETE(request: NextRequest) {
 
     await db
       .delete(weightLogs)
-      .where(eq(weightLogs.id, parseInt(id)));
+      .where(and(eq(weightLogs.id, parseInt(id)),eq(weightLogs.profileId, Number(profileId))));
 
     // Re-sync the profile's current weight to whatever the latest remaining
     // entry is (or leave it as-is if none remain).
@@ -75,6 +78,7 @@ export async function DELETE(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (!body?.profileId || !await owner(request,body?.profileId)) return forbidden();
     const { profileId, weight, logDate } = body;
 
     const result = await db

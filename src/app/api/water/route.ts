@@ -1,3 +1,4 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { waterLogs } from "@/db/schema";
@@ -7,6 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
+    if (!profileId || !await owner(request,profileId)) return forbidden();
     const date = searchParams.get("date");
     if (!profileId || !date) return NextResponse.json({ error: "Missing params" }, { status: 400 });
 
@@ -23,6 +25,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const { profileId, glasses, date } = await request.json();
+    if (!profileId || !await owner(request,profileId)) return forbidden();
 
     // Upsert: check if entry exists for today
     const existing = await db.select().from(waterLogs)

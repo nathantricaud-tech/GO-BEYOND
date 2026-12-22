@@ -1,8 +1,9 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { mealPlans, mealPlanItems } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
-import { getMacroTargets, recipes, type Recipe } from "@/lib/nutrition";
+import { and, eq, desc, inArray } from "drizzle-orm";
+import { recipes, type Recipe } from "@/lib/nutrition";
 
 // Maps the user's fitness goal to the matching recipe category.
 // "maintain" uses the "balanced" category since recipes don't have a
@@ -23,13 +24,12 @@ function pickClosest(pool: Recipe[], target: number): Recipe | null {
 }
 
 function generateMealPlan(calories: number, goal: string) {
-  const macros = getMacroTargets(calories, goal);
   const category = goalToCategory(goal);
 
   const breakfastCals = Math.round(calories * 0.25);
   const lunchCals = Math.round(calories * 0.35);
-  const dinnerCals = Math.round(calories * 0.30);
-  const snackCals = Math.round(calories * 0.10);
+  const dinnerCals = Math.round(calories * 0.3);
+  const snackCals = Math.round(calories * 0.1);
 
   const slots: { mealType: "breakfast" | "lunch" | "dinner" | "snack"; target: number }[] = [
     { mealType: "breakfast", target: breakfastCals },
@@ -46,20 +46,7 @@ function generateMealPlan(calories: number, goal: string) {
     const fallbackPool = recipes.filter((r) => r.mealType === mealType);
     const chosen = pickClosest(strictPool, target) || pickClosest(fallbackPool, target);
 
-    if (!chosen) {
-      // Should not happen given the recipe database, but guards against a
-      // broken plan if a meal type ever has zero recipes.
-      return {
-        food: "Repas équilibré",
-        cal: target,
-        p: Math.round((target * 0.3) / 4),
-        c: Math.round((target * 0.4) / 4),
-        f: Math.round((target * 0.3) / 9),
-        mealType,
-        recipeId: null as string | null,
-      };
-    }
-
+    if (!chosen) throw new Error("Missing recipe category");
     return {
       food: chosen.name,
       cal: chosen.calories,
@@ -71,11 +58,14 @@ function generateMealPlan(calories: number, goal: string) {
     };
   });
 
-  const totalCalories = items.reduce((sum, i) => sum + i.cal, 0);
-
   return {
-    name: goal === "gain_muscle" ? "Plan Prise de Muscle" : goal === "lose_weight" ? "Plan Perte de Poids" : "Plan Équilibré",
-    description: `Plan sur mesure ~${totalCalories} kcal/jour (cible ${calories} kcal). Objectif macros : ${macros.protein}g protéines, ${macros.carbs}g glucides, ${macros.fat}g lipides.`,
+    name:
+      goal === "gain_muscle"
+        ? "Plan Prise de Muscle"
+        : goal === "lose_weight"
+          ? "Plan Perte de Poids"
+          : "Plan Équilibré",
+    description: null,
     items,
   };
 }
@@ -84,86 +74,120 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
+    if (!profileId || !(await owner(request, profileId))) return forbidden();
 
     if (!profileId) {
-      return NextResponse.json(
-        { error: "profileId is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "profileId is required" }, { status: 400 });
     }
 
     const plans = await db
       .select()
       .from(mealPlans)
       .where(eq(mealPlans.profileId, parseInt(profileId)))
-      .orderBy(desc(mealPlans.createdAt));
+      .orderBy(desc(mealPlans.createdAt), desc(mealPlans.id));
 
-    // For each plan, get items
-    const plansWithItems = await Promise.all(
-      plans.map(async (plan) => {
-        const items = await db
+    const items = plans.length
+      ? await db
           .select()
           .from(mealPlanItems)
-          .where(eq(mealPlanItems.mealPlanId, plan.id));
-        return { ...plan, items };
-      })
-    );
-
+          .where(
+            inArray(
+              mealPlanItems.mealPlanId,
+              plans.map((p) => p.id),
+            ),
+          )
+      : [];
+    const byPlan = new Map<number, typeof items>();
+    for (const item of items) {
+      const entries = byPlan.get(item.mealPlanId) ?? [];
+      entries.push(item);
+      byPlan.set(item.mealPlanId, entries);
+    }
+    const plansWithItems = plans.map((p) => ({ ...p, items: byPlan.get(p.id) ?? [] }));
     return NextResponse.json({ plans: plansWithItems });
   } catch (error) {
     console.error("Error fetching meal plans:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch meal plans" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to fetch meal plans" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (!body?.profileId || !(await owner(request, body?.profileId))) return forbidden();
     const { profileId, calories, goal } = body;
 
+    if (
+      !Number.isFinite(calories) ||
+      calories <= 0 ||
+      !["gain_muscle", "lose_weight", "maintain", "balanced"].includes(goal)
+    )
+      return NextResponse.json({ error: "invalid" }, { status: 400 });
     const plan = generateMealPlan(calories, goal);
     const totalCals = plan.items.reduce((sum, item) => sum + item.cal, 0);
     const totalProtein = plan.items.reduce((sum, item) => sum + item.p, 0);
     const totalCarbs = plan.items.reduce((sum, item) => sum + item.c, 0);
     const totalFat = plan.items.reduce((sum, item) => sum + item.f, 0);
 
-    const [createdPlan] = await db
-      .insert(mealPlans)
-      .values({
-        profileId,
-        name: plan.name,
-        description: plan.description,
-        totalCalories: totalCals,
-        totalProtein: totalProtein,
-        totalCarbs: totalCarbs,
-        totalFat: totalFat,
-      })
-      .returning();
+    return await db.transaction(async (tx) => {
+      const [createdPlan] = await tx
+        .insert(mealPlans)
+        .values({
+          profileId,
+          name: plan.name,
+          description: plan.description,
+          totalCalories: totalCals,
+          totalProtein: totalProtein,
+          totalCarbs: totalCarbs,
+          totalFat: totalFat,
+        })
+        .returning();
 
-    const items = await db
-      .insert(mealPlanItems)
-      .values(
-        plan.items.map((item) => ({
-          mealPlanId: createdPlan.id,
-          mealType: item.mealType,
-          foodName: item.food,
-          calories: item.cal,
-          protein: item.p,
-          carbs: item.c,
-          fat: item.f,
-        }))
-      )
-      .returning();
+      const items = await tx
+        .insert(mealPlanItems)
+        .values(
+          plan.items.map((item) => ({
+            mealPlanId: createdPlan.id,
+            mealType: item.mealType,
+            foodName: item.food,
+            calories: item.cal,
+            protein: item.p,
+            carbs: item.c,
+            fat: item.f,
+          })),
+        )
+        .returning();
 
-    return NextResponse.json({ plan: { ...createdPlan, items } });
+      return NextResponse.json({ plan: { ...createdPlan, items } });
+    });
   } catch (error) {
     console.error("Error creating meal plan:", error);
-    return NextResponse.json(
-      { error: "Failed to create meal plan" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to create meal plan" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const args = request.nextUrl.searchParams,
+      profile = args.get("profileId"),
+      raw = args.get("id");
+    const user = profile && (await owner(request, profile));
+    if (!user) return forbidden();
+    if (!raw || !/^[1-9]\d{0,9}$/.test(raw) || Number(raw) > 2147483647)
+      return NextResponse.json({ error: "invalid" }, { status: 400 });
+    const id = Number(raw),
+      filter = and(eq(mealPlans.profileId, user.id), eq(mealPlans.id, id));
+    const removed = await db.transaction(async (tx) => {
+      const [plan] = await tx.select({ id: mealPlans.id }).from(mealPlans).where(filter).for("update");
+      if (!plan) return false;
+      await tx.delete(mealPlanItems).where(eq(mealPlanItems.mealPlanId, plan.id));
+      await tx.delete(mealPlans).where(filter);
+      return true;
+    });
+    return removed
+      ? NextResponse.json({ ok: true })
+      : NextResponse.json({ error: "missing" }, { status: 404 });
+  } catch {
+    return NextResponse.json({ error: "failed" }, { status: 500 });
   }
 }

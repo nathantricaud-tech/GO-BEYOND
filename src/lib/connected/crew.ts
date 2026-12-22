@@ -1,0 +1,158 @@
+import type { Card, Look } from "./model";
+export type Person = { id: number; alias: string; look: Look | null };
+export type Link = Person & { sender: number; accepted: boolean; sent: Card | null; received: Card | null };
+export type Group = {
+  id: number;
+  creator: number;
+  title: string;
+  code: string | null;
+  emblem: string;
+  expires: string;
+};
+export type Post = {
+  id: number;
+  author: number;
+  kind: "chat" | "share" | "plan" | "challenge" | "media" | "comment" | "session" | "entry";
+  body: string;
+  card: Card | null;
+  parent: number | null;
+  starts: string | null;
+  created: string;
+  mime: string | null;
+  goal: string;
+  reactions: { member: number; reaction: string }[];
+  answers: { member: number; response: string }[];
+};
+export type Room = { members: Person[]; posts: Post[] };
+export type Network = {
+  alias: string;
+  code: string;
+  reminders: boolean;
+  links: Link[];
+  groups: Group[];
+  blocked: Person[];
+};
+export const emblems = ["✦", "☀", "☾", "❖", "✿"];
+export const reactions = ["♥", "★", "✦"];
+export const crewText = {
+  intro: [
+    "Partage ton code seulement avec des personnes que tu connais. Tes amis et coéquipiers voient ton pseudo et ton robot.",
+    "Only give your code to people you know. Friends and teammates see your alias and robot.",
+  ],
+  alias: ["Pseudo sans nom réel", "Alias without your real name"],
+  enable: ["Activer Beyond Crew", "Enable Beyond Crew"],
+  sendCard: ["Envoyer à un ami", "Send to a friend"],
+  selectFriend: ["Choisir un ami", "Choose a friend"],
+  cardConsent: [
+    "Cet ami verra la carte ci-dessus. Elle remplacera celle que tu lui as envoyée auparavant. Tu peux la retirer dans Beyond Crew.",
+    "This friend will see the card above. It replaces the one you previously sent them. You can withdraw it in Beyond Crew.",
+  ],
+  sent: ["Carte envoyée", "Card sent"],
+  received: ["Carte reçue", "Card received"],
+  withdraw: ["Retirer ma carte", "Withdraw my card"],
+  noFriends: [
+    "Ajoute un ami dans Beyond Crew pour lui envoyer ta carte.",
+    "Add a friend in Beyond Crew to send them a card.",
+  ],
+  uploads: ["Mes médias partagés", "My shared media"],
+  uploadHelp: [
+    "Tu peux supprimer tes photos et vidéos même après avoir quitté le groupe.",
+    "You can delete your photos and videos even after leaving a group.",
+  ],
+  friends: ["Amis", "Friends"],
+  code: ["Mon code ami", "My friend code"],
+  rotate: ["Nouveau code", "New code"],
+  invite: ["Envoyer une invitation", "Send invite"],
+  accept: ["Accepter", "Accept"],
+  deny: ["Refuser", "Decline"],
+  pending: ["En attente", "Pending"],
+  unfriend: ["Retirer", "Remove"],
+  block: ["Bloquer", "Block"],
+  unblock: ["Débloquer", "Unblock"],
+  groups: ["Groupes privés", "Private groups"],
+  create: ["Créer un groupe", "Create group"],
+  group: ["Nom du groupe", "Group name"],
+  join: ["Rejoindre", "Join"],
+  entry: ["Code d’invitation", "Invite code"],
+  leave: ["Quitter le groupe", "Leave group"],
+  exit: ["Mes groupes", "My groups"],
+  revoke: ["Révoquer", "Revoke"],
+  member: ["Membres", "Members"],
+  chats: ["Discussion", "Chat"],
+  feed: ["Fil", "Feed"],
+  calendar: ["Agenda", "Calendar"],
+  message: ["Message privé au groupe", "Private group message"],
+  send: ["Envoyer", "Send"],
+  delete: ["Supprimer", "Delete"],
+  report: ["Signaler et masquer", "Report and hide"],
+  reply: ["Commenter", "Comment"],
+  plan: ["Programme partagé", "Shared plan"],
+  schedule: ["Inviter le groupe", "Invite group"],
+  goal: ["Objectif privé (facultatif)", "Private goal (optional)"],
+  yes: ["Présent", "Going"],
+  no: ["Absent", "Declined"],
+  joinSession: ["Rejoindre la séance", "Join session"],
+  share: ["Partager au groupe", "Share with group"],
+  consent: [
+    "J’ai l’accord des personnes concernées et je veux partager avec ce groupe.",
+    "I have everyone’s consent and want to share with this group.",
+  ],
+  safe: [
+    "Garde tes coordonnées et tes données de santé privées. Photos et vidéos courtes uniquement, sans preuve de performance.",
+    "Keep contact details and health data private. Photos and short videos only. No proof of performance needed.",
+  ],
+  limit: [
+    "Image jusqu’à 8 Mo, vidéo sans son jusqu’à 15 s et 2,5 Mo après compression.",
+    "Image up to 8 MB, muted video up to 15 s and 2.5 MB after compression.",
+  ],
+  rules: [
+    "Le code est valable 7 jours. Chaque membre doit être ami avec les autres. Un blocage sépare les groupes communs.",
+    "Codes last 7 days. All members must be friends. Blocking separates shared groups.",
+  ],
+  empty: ["Rien ici pour le moment.", "Nothing here yet."],
+  invalid: [
+    "Vérifie le code, les amitiés et les champs. Les liens et coordonnées sont interdits.",
+    "Check the code, friendships and fields. Links and contact details are not allowed.",
+  ],
+  rate: ["Trop de demandes. Réessaie dans une minute.", "Too many requests. Try again in a minute."],
+  forbidden: ["Accès refusé ou invitation expirée.", "Access denied or invite expired."],
+  media: ["Photo ou vidéo", "Photo or video"],
+  challenge: ["Défi coopératif", "Co-op challenge"],
+  challengeText: [
+    "Un look par membre. Partagez vos robots pour compléter le tableau !",
+    "One look per member. Share your robots to complete the collection!",
+  ],
+  contribute: ["Ajouter mon robot", "Add my robot"],
+  session: ["J’ai terminé une séance avec mon robot.", "I finished a session with my robot."],
+  sessionShare: ["Partager ma dernière séance sans détails", "Share my latest session without details"],
+  remind: ["Rappels dans l’appli pour les séances acceptées", "In-app reminders for accepted sessions"],
+  select: ["Choisir une carte", "Choose a card"],
+  confirm: ["Confirmer", "Confirm"],
+  score: ["Défi de réflexes", "Reflex challenge"],
+  best: ["Partager ma dernière partie", "Share my last round"],
+  scheduled: ["Séance de groupe à venir", "Upcoming group session"],
+  add: ["Ajouter un exercice", "Add exercise"],
+  at: ["Date et heure locales", "Local date and time"],
+  expires: ["Expire le", "Expires"],
+  confirmLeave: [
+    "En quittant le groupe, tes publications et médias ne seront plus visibles, même si tu reviens. Continuer ?",
+    "If you leave, your posts and media will stay hidden even if you come back. Continue?",
+  ],
+  confirmRemove: [
+    "Retirer cet ami vous sépare aussi dans les groupes communs. Continuer ?",
+    "Removing this friend also separates you in shared groups. Continue?",
+  ],
+  confirmBlock: [
+    "Le blocage sépare les membres des groupes communs. Continuer ?",
+    "Blocking separates members in shared groups. Continue?",
+  ],
+  confirmDelete: ["Supprimer cette publication et son média ?", "Delete this post and its media?"],
+  invalidMedia: [
+    "Média trop grand, trop long ou format non pris en charge.",
+    "Media too large, too long or unsupported format.",
+  ],
+  notice: [
+    "Les invitations ne donnent aucun accès aux journaux personnels.",
+    "Invitations never grant access to personal logs.",
+  ],
+} as const;

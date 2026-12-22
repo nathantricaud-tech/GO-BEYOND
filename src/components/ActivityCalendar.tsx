@@ -1,4 +1,5 @@
 "use client";
+import {ui} from "@/lib/ui-copy";
 
 import { useState, useEffect, useCallback } from "react";
 import { useLang } from "@/lib/i18n";
@@ -39,12 +40,10 @@ export default function ActivityCalendar({ profileId }: Props) {
     }
   }, [profileId, monthKey]);
 
-  useEffect(() => {
-    fetchMonth();
-  }, [fetchMonth]);
+  useEffect(() => { void Promise.resolve().then(fetchMonth); }, [fetchMonth]);
 
   const monthLabel = new Date(cursor.year, cursor.month - 1, 1).toLocaleDateString(
-    lang === "fr" ? "fr-FR" : "en-US",
+    ui(lang,"ActivityCalendar.en_us"),
     { month: "long", year: "numeric" }
   );
 
@@ -52,7 +51,7 @@ export default function ActivityCalendar({ profileId }: Props) {
   // getDay(): 0=Sun..6=Sat -> convert to Monday-first index 0=Mon..6=Sun
   const firstWeekday = (new Date(cursor.year, cursor.month - 1, 1).getDay() + 6) % 7;
   const todayKey = new Date().toISOString().slice(0, 10);
-  const weekdayLabels = lang === "fr" ? ["L", "M", "M", "J", "V", "S", "D"] : ["M", "T", "W", "T", "F", "S", "S"];
+  const weekdayLabels = ui(lang,"calendar.days").split("");
 
   const cells: (string | null)[] = [...Array(firstWeekday).fill(null)];
   for (let d = 1; d <= daysInMonth; d++) {
@@ -103,9 +102,9 @@ export default function ActivityCalendar({ profileId }: Props) {
       </div>
 
       <div className="flex items-center justify-center gap-4 mt-3">
-        <span className="flex items-center gap-1.5 text-[10px] text-gray-500"><span className="w-2 h-2 rounded-sm bg-red-500 inline-block" />{lang === "fr" ? "Sport" : "Workout"}</span>
-        <span className="flex items-center gap-1.5 text-[10px] text-gray-500"><span className="w-2 h-2 rounded-sm bg-green-500 inline-block" />{lang === "fr" ? "Repas" : "Food"}</span>
-        <span className="flex items-center gap-1.5 text-[10px] text-gray-500"><span className="w-2 h-2 rounded-sm bg-amber-400 inline-block" />{lang === "fr" ? "Les deux" : "Both"}</span>
+        <span className="flex items-center gap-1.5 text-[10px] text-gray-500"><span className="w-2 h-2 rounded-sm bg-red-500 inline-block" />{ui(lang,"ActivityCalendar.workout")}</span>
+        <span className="flex items-center gap-1.5 text-[10px] text-gray-500"><span className="w-2 h-2 rounded-sm bg-green-500 inline-block" />{ui(lang,"ActivityCalendar.food")}</span>
+        <span className="flex items-center gap-1.5 text-[10px] text-gray-500"><span className="w-2 h-2 rounded-sm bg-amber-400 inline-block" />{ui(lang,"ActivityCalendar.both")}</span>
       </div>
     </div>
   );

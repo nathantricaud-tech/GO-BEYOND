@@ -2,11 +2,12 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import "./arcade.css";
+import "./connected.css";
 import { LangProvider } from "@/lib/i18n";
 import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
-  title: "GO BEYOND — Sport, Nutrition, Progression",
+  title: "GO BEYOND · The Connected Update",
   description:
     "Programmes de sport (salle & maison), recettes, plans de repas et suivi de progression personnalisés.",
   manifest: "/manifest.json",
@@ -24,7 +25,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover", // handles iPhone notch / home-indicator safe areas
   themeColor: "#21153b",
 };
@@ -34,12 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="fr">
       <body className="bg-[#0d1210] text-white antialiased min-h-screen">
         <LangProvider>{children}</LangProvider>
-        <Analytics />
-        {/* Registers the service worker so the app can be "installed" on phones.
-            Also actively checks for a newer version on every load, and reloads
-            once automatically when a new version takes over — this is what
-            makes updates actually reach the phone instead of being stuck on
-            an old cached version forever. */}
+        {process.env.VERCEL&&<Analytics />}
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -48,12 +43,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   navigator.serviceWorker.register('/sw.js').then((reg) => {
                     reg.update();
                   }).catch(() => {});
-                });
-                let refreshed = false;
-                navigator.serviceWorker.addEventListener('controllerchange', () => {
-                  if (refreshed) return;
-                  refreshed = true;
-                  window.location.reload();
                 });
               }
             `,

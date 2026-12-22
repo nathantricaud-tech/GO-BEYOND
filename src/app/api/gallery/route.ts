@@ -1,3 +1,4 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { progressPhotos } from "@/db/schema";
@@ -7,6 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
+    if (!profileId || !await owner(request,profileId)) return forbidden();
     if (!profileId) {
       return NextResponse.json({ error: "profileId is required" }, { status: 400 });
     }
@@ -27,13 +29,14 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (!body?.profileId || !await owner(request,body?.profileId)) return forbidden();
     const { profileId, photoData, note } = body;
 
     if (!profileId || !photoData) {
       return NextResponse.json({ error: "profileId and photoData are required" }, { status: 400 });
     }
     // 5MB safety cap on the base64 string (Postgres text column, keeps things sane)
-    if (typeof photoData === "string" && photoData.length > 5_000_000) {
+    if (typeof photoData !== "string" || photoData.length > 4_000_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(photoData)) {
       return NextResponse.json({ error: "Image too large" }, { status: 413 });
     }
 

@@ -1,14 +1,19 @@
 "use client";
+import {useHub} from "./connected/Hub";
+import Sprite from "./connected/Sprite";
+import {paint} from "@/lib/connected/pixel";
+import NextImage from "next/image";
+import {ui} from "@/lib/ui-copy";
+import {copy} from "@/lib/connected/copy";
 import { Pixel } from "./Pixels";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import ExerciseAnimation from "./ExerciseAnimation";
-import { inferAnimationType } from "@/lib/exercise-animation-type";
 import { useLang } from "@/lib/i18n";
-import { EXERCISE_FR, translateDifficulty } from "@/lib/exercise-i18n";
-import { RANK_NAME_EN } from "@/lib/ranks";
+import { localReps, EXERCISE_FR, translateDifficulty } from "@/lib/exercise-i18n";
+import { translateRankName } from "@/lib/ranks";
 import { getExerciseDefaults, estimateFromReps, estimateFromDuration } from "@/lib/exercise-calc";
-import type { Exercise } from "@/lib/exercises-db";
+import { exercises } from "@/lib/exercises-db";
 
 interface RankDef {
   key: string;
@@ -27,7 +32,6 @@ interface QuestExercise {
   defaultReps: string;
   category: string;
   muscleGroup: string;
-  caloriesPer30: number;
 }
 
 interface RankData {
@@ -59,7 +63,7 @@ interface Photo {
 function monthLabel(monthKey: string, lang: "fr" | "en" = "fr") {
   const [y, m] = monthKey.split("-");
   const d = new Date(parseInt(y), parseInt(m) - 1, 1);
-  const label = d.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-US", { month: "long", year: "numeric" });
+  const label = d.toLocaleDateString(ui(lang,"RankGallery.en_us"), { month: "long", year: "numeric" });
   return lang === "fr" ? label.charAt(0).toUpperCase() + label.slice(1) : label;
 }
 
@@ -71,7 +75,7 @@ function useCountUp(value: number, duration = 900) {
     const start = performance.now();
     const from = 0;
     const step = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
+      const progress = document.documentElement.dataset.quiet || matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
       setDisplay(Math.round(from + (value - from) * eased));
       if (progress < 1) raf = requestAnimationFrame(step);
@@ -84,6 +88,7 @@ function useCountUp(value: number, duration = 900) {
 
 export function RankSection({ profileId }: { profileId: number }) {
   const { lang } = useLang();
+  const hub=useHub();
   const [data, setData] = useState<RankData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -113,26 +118,20 @@ export function RankSection({ profileId }: { profileId: number }) {
     if (!data || data.questDoneToday) return;
     setCompletingQuest(true);
     try {
-      const q = data.todaysQuest as unknown as Exercise;
+      const q = exercises.find(ex=>ex.id===data.todaysQuest.id);
+      if(!q){setLoadError(true);return;}
       const mode = getExerciseDefaults(q).mode;
       const session = mode === "reps"
         ? estimateFromReps(q, q.defaultSets, getExerciseDefaults(q).defaultRepsPerSet)
         : estimateFromDuration(q, getExerciseDefaults(q).defaultDurationMin || 10);
-      await fetch("/api/workout-log", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profileId,
-          exerciseName: q.name,
-          category: q.category,
-          duration: Math.max(1, Math.round(session.durationMin)),
-          caloriesBurned: session.caloriesBurned,
-          sets: mode === "reps" ? q.defaultSets : null,
-          reps: q.defaultReps,
-          logDate: new Date().toISOString().slice(0, 10),
-        }),
+      const success=await hub.send("log",{
+        sessionId:hub.session?.id??null,exercise:q.id,lang,
+        duration:session.durationMin,
+        mode,sets:mode==="reps"?q.defaultSets:null,reps:mode==="reps"?String(getExerciseDefaults(q).defaultRepsPerSet):q.defaultReps
       });
-      await fetchRank();
+      if(success)await fetchRank();
+    } catch {
+      setLoadError(true);
     } finally {
       setCompletingQuest(false);
     }
@@ -148,8 +147,8 @@ export function RankSection({ profileId }: { profileId: number }) {
 
     // Background
     const bg = ctx.createLinearGradient(0, 0, 800, 800);
-    bg.addColorStop(0, "#0d1210");
-    bg.addColorStop(1, "#111815");
+    bg.addColorStop(0, "#301f55");
+    bg.addColorStop(1, "#10102b");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 800, 800);
 
@@ -169,21 +168,27 @@ export function RankSection({ profileId }: { profileId: number }) {
     ctx.strokeStyle = data.rank.color;
     ctx.stroke();
 
-    ctx.font = "120px serif";
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    ctx.translate(400,295);
+    ctx.scale(4,4);
+    paint(ctx,hub.state,4,"joy");
+    ctx.restore();
+    ctx.font = "68px serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(data.rank.emoji, 400, 300);
+    ctx.fillText(data.rank.emoji, 520, 390);
 
-    ctx.fillStyle = data.rank.color;
-    ctx.font = "bold 56px sans-serif";
-    ctx.fillText((lang === "fr" ? data.rank.name : (RANK_NAME_EN[data.rank.key] || data.rank.name)).toUpperCase(), 400, 500);
+    ctx.fillStyle = "#efe9ff";
+    ctx.font = "46px 'Beyond Bits', monospace";
+    ctx.fillText((translateRankName(data.rank,lang)).toUpperCase(), 400, 500);
 
     ctx.fillStyle = "#9ca3af";
     ctx.font = "28px sans-serif";
-    ctx.fillText(`${data.points} points • ${data.streak} jours de série`, 400, 555);
+    ctx.fillText(`${data.points} points • ${data.streak} ${ui(lang,"RankGallery.day_streak")}`, 400, 555);
 
-    ctx.fillStyle = "#4b5850";
-    ctx.font = "24px sans-serif";
+    ctx.fillStyle = "#95FFDF";
+    ctx.font = "24px 'Beyond Bits', monospace";
     ctx.fillText("GO BEYOND", 400, 660);
 
     canvas.toBlob(async (blob) => {
@@ -191,8 +196,8 @@ export function RankSection({ profileId }: { profileId: number }) {
       const file = new File([blob], "go-beyond-rank.png", { type: "image/png" });
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
-          const shareRankName = lang === "fr" ? data.rank.name : (RANK_NAME_EN[data.rank.key] || data.rank.name);
-          await navigator.share({ files: [file], title: lang === "fr" ? "Mon rang GO BEYOND" : "My GO BEYOND rank", text: lang === "fr" ? `Je viens d'atteindre le rang ${shareRankName} sur GO BEYOND !` : `I just reached rank ${shareRankName} on GO BEYOND!` });
+          const shareRankName = translateRankName(data.rank,lang);
+          await navigator.share({ files: [file], title: ui(lang,"RankGallery.my_go_beyond_rank"), text:ui(lang,"rank.share").replace("{rank}",shareRankName) });
           return;
         } catch {
           // fall through to download
@@ -205,7 +210,7 @@ export function RankSection({ profileId }: { profileId: number }) {
       a.click();
       URL.revokeObjectURL(url);
     }, "image/png");
-  }, [data]);
+  }, [data,lang,hub.state]);
 
   if (loading) {
     return (
@@ -220,12 +225,12 @@ export function RankSection({ profileId }: { profileId: number }) {
     return (
       <div className="glass-strong rounded-3xl p-8 text-center space-y-3">
         <p className="text-3xl">⚠️</p>
-        <p className="text-sm text-gray-400">{lang === "fr" ? "Impossible de charger ton rang pour le moment." : "Couldn’t load your rank right now."}</p>
+        <p className="text-sm text-gray-400">{ui(lang,"RankGallery.couldn_t_load_your_rank_right")}</p>
         <button
           onClick={() => { setLoading(true); setLoadError(false); fetchRank().catch(() => setLoadError(true)).finally(() => setLoading(false)); }}
           className="px-5 py-2.5 rounded-xl bg-white/10 text-sm text-gray-200 active:scale-95 transition-transform"
         >
-          {lang === "fr" ? "Réessayer" : "Retry"}
+          {ui(lang,"RankGallery.retry")}
         </button>
       </div>
     );
@@ -243,18 +248,19 @@ export function RankSection({ profileId }: { profileId: number }) {
         />
         <div className="relative">
           <div
-            className="w-32 h-32 mx-auto rounded-3xl flex items-center justify-center text-7xl mb-4 rank-badge-float bit-badge"
+            className="relative w-32 h-32 mx-auto rounded-3xl flex items-center justify-center text-7xl mb-4 rank-badge-float bit-badge"
             style={{ background: `${data.rank.color}22`, border: `1px solid ${data.rank.color}55`, boxShadow: `0 0 40px ${data.rank.color}44` }}
           >
+            <span className="absolute -bottom-2 -right-7"><Sprite look={hub.state} size={80} pose="joy"/></span>
             <span className="bit-crown"><Pixel name="rank" size={32}/></span>{data.rank.emoji}
           </div>
-          <p className="text-3xl font-extrabold tracking-wide" style={{ color: data.rank.color }}>{lang === "fr" ? data.rank.name : (RANK_NAME_EN[data.rank.key] || data.rank.name)}</p>
-          <p className="text-gray-400 text-sm mt-1">{animatedPoints} {lang === "fr" ? "points d’assiduité" : "consistency points"}</p>
+          <p className="text-3xl font-extrabold tracking-wide" style={{ color: data.rank.color }}>{translateRankName(data.rank,lang)}</p>
+          <p className="text-gray-400 text-sm mt-1">{animatedPoints} {ui(lang,"RankGallery.consistency_points")}</p>
 
           {data.nextRank ? (
             <div className="mt-5">
               <div className="flex justify-between items-baseline text-xs text-gray-500 mb-1.5">
-                <span>{lang === "fr" ? "Vers" : "To"} {lang === "fr" ? data.nextRank.name : (RANK_NAME_EN[data.nextRank.key] || data.nextRank.name)} {data.nextRank.emoji}</span>
+                <span>{ui(lang,"RankGallery.to")} {translateRankName(data.nextRank,lang)} {data.nextRank.emoji}</span>
                 <span className="text-base font-bold" style={{ color: data.rank.color }}>{data.progressPct}%</span>
               </div>
               <div className="h-2.5 rounded-full bg-white/5 overflow-hidden">
@@ -263,11 +269,11 @@ export function RankSection({ profileId }: { profileId: number }) {
                   style={{ width: `${data.progressPct}%`, background: `linear-gradient(90deg, ${data.rank.color}, ${data.nextRank.color})` }}
                 />
               </div>
-              <p className="text-[11px] text-gray-500 mt-1.5">{data.pointsIntoRank} / {data.pointsForNextRank} {lang === "fr" ? "pts vers le rang suivant" : "pts toward the next rank"}</p>
+              <p className="text-[11px] text-gray-500 mt-1.5">{data.pointsIntoRank} / {data.pointsForNextRank} {ui(lang,"RankGallery.pts_toward_the_next_rank")}</p>
             </div>
           ) : (
             <p className="mt-4 text-sm font-medium" style={{ color: data.rank.color }}>
-              {lang === "fr" ? "💥 Rang maximum atteint — tu es allé Plus Ultra." : "💥 Max rank reached — you went Plus Ultra."}
+              {ui(lang,"RankGallery.max_rank_reached_you_went_plus")}
             </p>
           )}
 
@@ -275,20 +281,20 @@ export function RankSection({ profileId }: { profileId: number }) {
             onClick={shareBadge}
             className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-gray-200 active:scale-95 transition-transform"
           >
-            {lang === "fr" ? "📤 Partager mon badge" : "📤 Share my badge"}
+            {ui(lang,"RankGallery.share_my_badge")}
           </button>
         </div>
       </div>
 
       {/* How points work */}
       <div className="glass rounded-2xl p-4">
-        <h3 className="text-sm font-semibold text-gray-300 mb-2 flex items-center gap-2"><span>❓</span> {lang === "fr" ? "Comment gagner des points ?" : "How do I earn points?"}</h3>
+        <h3 className="text-sm font-semibold text-gray-300 mb-2 flex items-center gap-2"><span>❓</span> {ui(lang,"RankGallery.how_do_i_earn_points")}</h3>
         <ul className="space-y-1.5 text-xs text-gray-400">
-          <li>• <span className="text-white font-medium">+10 pts</span> — {lang === "fr" ? "dès qu\u2019une séance de sport est loggée ce jour-là" : "as soon as a workout is logged that day"}</li>
-          <li>• <span className="text-white font-medium">+7 pts</span> — {lang === "fr" ? "dès qu\u2019un repas est loggé ce jour-là (les deux se cumulent : jusqu\u2019à 17 pts/jour)" : "as soon as a meal is logged that day (stacks: up to 17 pts/day)"}</li>
-          <li>• <span className="text-white font-medium">+{data.questBonusPoints} pts</span> — {lang === "fr" ? "bonus si tu complètes la quête du jour ci-dessous" : "bonus if you complete the daily quest below"}</li>
+          <li>• <span className="text-white font-medium">+10 pts</span> — {ui(lang,"RankGallery.as_soon_as_a_workout_is")}</li>
+          <li>• <span className="text-white font-medium">+7 pts</span> — {ui(lang,"RankGallery.as_soon_as_a_meal_is")}</li>
+          <li>• <span className="text-white font-medium">+{data.questBonusPoints} pts</span> — {ui(lang,"RankGallery.bonus_if_you_complete_the_daily")}</li>
         </ul>
-        <p className="text-[11px] text-gray-500 mt-2">{lang === "fr" ? "Les points sont cumulés à vie, rien n\u2019est jamais perdu. Monter de rang devient progressivement plus long : quelques jours pour les premiers rangs, plusieurs mois d\u2019assiduité pour atteindre HERO — et PLUS ULTRA, à 9000 points, est un objectif de très long terme réservé aux plus réguliers." : "Points are cumulative for life, nothing is ever lost. Ranking up gets progressively longer: a few days for the first ranks, several months of consistency to reach HERO — and PLUS ULTRA, at 9000 points, is a very long-term goal reserved for the most consistent."}</p>
+        <p className="text-[11px] text-gray-500 mt-2">{ui(lang,"RankGallery.points_are_cumulative_for_life_nothing")}</p>
       </div>
 
       {/* Daily Quest */}
@@ -296,7 +302,7 @@ export function RankSection({ profileId }: { profileId: number }) {
       <div className="glass-strong rounded-3xl p-5 relative overflow-hidden">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold text-gray-300 flex items-center gap-2">
-            <span>⚔️</span> {lang === "fr" ? "Quête du jour" : "Daily Quest"}
+            <span>⚔️</span> {ui(lang,"RankGallery.daily_quest")}
           </h3>
           <span className="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 font-medium">
             +{data.questBonusPoints} pts
@@ -305,28 +311,26 @@ export function RankSection({ profileId }: { profileId: number }) {
         <div className="flex items-center gap-4">
           <ExerciseAnimation
             id={data.todaysQuest.id}
-            emoji={data.todaysQuest.emoji}
-            category={data.todaysQuest.category}
-            animationType={inferAnimationType({ name: data.todaysQuest.name, category: data.todaysQuest.category } as any)}
             size={72}
           />
           <div className="flex-1 min-w-0">
             <p className="text-white font-semibold">{lang === "fr" ? (EXERCISE_FR[data.todaysQuest.id]?.name || data.todaysQuest.name) : data.todaysQuest.name}</p>
             <p className="text-xs text-gray-500 mt-0.5">
-              {data.todaysQuest.defaultSets}×{data.todaysQuest.defaultReps} · {translateDifficulty(data.todaysQuest.difficulty, lang)}
+              {data.todaysQuest.defaultSets}×{localReps(data.todaysQuest.defaultReps,lang)} · {translateDifficulty(data.todaysQuest.difficulty, lang)}
             </p>
           </div>
         </div>
+        {hub.session?.paused && <p>{copy(lang)("rest")} · {copy(lang)("resume")} ({copy(lang)("training")})</p>}
         <button
           onClick={completeQuest}
-          disabled={data.questDoneToday || completingQuest}
+          disabled={data.questDoneToday || completingQuest || !hub.ready || hub.busy || !!hub.session?.paused}
           className={`w-full mt-4 py-3 rounded-xl font-medium text-sm transition-all active:scale-[0.98] ${
             data.questDoneToday
               ? "bg-primary-500/15 text-primary-400 border border-primary-500/30"
               : "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/25"
           }`}
         >
-          {data.questDoneToday ? (lang === "fr" ? "✓ Quête accomplie aujourd'hui" : "✓ Quest done today") : completingQuest ? "..." : (lang === "fr" ? "Marquer comme fait" : "Mark as done")}
+          {data.questDoneToday ? (ui(lang,"RankGallery.quest_done_today")) : completingQuest ? "..." : (ui(lang,"RankGallery.mark_as_done"))}
         </button>
       </div>
       )}
@@ -335,24 +339,24 @@ export function RankSection({ profileId }: { profileId: number }) {
       <div className="grid grid-cols-3 gap-3">
         <div className="glass rounded-2xl p-3.5 text-center">
           <p className="text-xl font-bold text-white">{data.streak}</p>
-          <p className="text-[10px] text-gray-500 mt-0.5 uppercase tracking-wide">{lang === "fr" ? "Série actuelle" : "Current streak"}</p>
+          <p className="text-[10px] text-gray-500 mt-0.5 uppercase tracking-wide">{ui(lang,"RankGallery.current_streak")}</p>
         </div>
         <div className="glass rounded-2xl p-3.5 text-center">
           <p className="text-xl font-bold text-white">{data.totalFullDays}</p>
-          <p className="text-[10px] text-gray-500 mt-0.5 uppercase tracking-wide">{lang === "fr" ? "Jours complets" : "Full days"}</p>
+          <p className="text-[10px] text-gray-500 mt-0.5 uppercase tracking-wide">{ui(lang,"RankGallery.full_days")}</p>
         </div>
         <div className="glass rounded-2xl p-3.5 text-center">
           <p className="text-xl font-bold text-white">{data.totalActiveDays}</p>
-          <p className="text-[10px] text-gray-500 mt-0.5 uppercase tracking-wide">{lang === "fr" ? "Jours actifs" : "Active days"}</p>
+          <p className="text-[10px] text-gray-500 mt-0.5 uppercase tracking-wide">{ui(lang,"RankGallery.active_days")}</p>
         </div>
       </div>
       <p className="text-xs text-gray-500 text-center px-4">
-        Un jour "complet" = au moins un repas <em>et</em> une séance loggés le même jour. Un jour "actif" compte l'un des deux.
+        {ui(lang,"RankGallery.a_full_day_includes_a_meal")}
       </p>
 
       {/* All ranks ladder */}
       <div>
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">{lang === "fr" ? "Échelle des rangs" : "Rank ladder"}</h3>
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">{ui(lang,"RankGallery.rank_ladder")}</h3>
         <div className="space-y-2">
           {data.allRanks.map((r, i) => {
             const unlocked = i <= data.rankIndex;
@@ -371,10 +375,10 @@ export function RankSection({ profileId }: { profileId: number }) {
                   {r.emoji}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium ${unlocked ? "text-white" : "text-gray-600"}`}>{lang === "fr" ? r.name : (RANK_NAME_EN[r.key] || r.name)}</p>
-                  <p className="text-[11px] text-gray-500">{r.threshold} pts requis</p>
+                  <p className={`text-sm font-medium ${unlocked ? "text-white" : "text-gray-600"}`}>{translateRankName(r,lang)}</p>
+                  <p className="text-[11px] text-gray-500">{r.threshold} {ui(lang,"RankGallery.pts_required")}</p>
                 </div>
-                {current && <span className="text-[10px] font-semibold px-2 py-1 rounded-full" style={{ background: `${r.color}22`, color: r.color }}>{lang === "fr" ? "ACTUEL" : "CURRENT"}</span>}
+                {current && <span className="text-[10px] font-semibold px-2 py-1 rounded-full" style={{ background: `${r.color}22`, color: r.color }}>{ui(lang,"RankGallery.current")}</span>}
                 {unlocked && !current && <span className="text-primary-400 text-sm">✓</span>}
                 {!unlocked && <span className="text-gray-600 text-sm">🔒</span>}
               </div>
@@ -388,6 +392,7 @@ export function RankSection({ profileId }: { profileId: number }) {
 
 export function GallerySection({ profileId }: { profileId: number }) {
   const { lang } = useLang();
+  const [failed,fail]=useState(false);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -401,18 +406,17 @@ export function GallerySection({ profileId }: { profileId: number }) {
   const fetchPhotos = useCallback(async () => {
     try {
       const res = await fetch(`/api/gallery?profileId=${profileId}`);
+      if(!res.ok)throw Error();
       const data = await res.json();
-      setPhotos(data.photos || []);
+      fail(false);setPhotos(data.photos || []);
     } catch {
-      // ignore
+      fail(true);
     } finally {
       setLoading(false);
     }
   }, [profileId]);
 
-  useEffect(() => {
-    fetchPhotos();
-  }, [fetchPhotos]);
+  useEffect(() => { void Promise.resolve().then(fetchPhotos); }, [fetchPhotos]);
 
   function resizeImage(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -446,22 +450,22 @@ export function GallerySection({ profileId }: { profileId: number }) {
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const resized = await resizeImage(file);
-    setPreview(resized);
+    try{setPreview(await resizeImage(file));fail(false)}catch{fail(true)}
   }
 
   async function confirmUpload() {
     if (!preview) return;
     setUploading(true);
     try {
-      await fetch("/api/gallery", {
+      const res=await fetch("/api/gallery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ profileId, photoData: preview }),
       });
+      if(!res.ok)throw Error();
       setPreview(null);
       await fetchPhotos();
-    } finally {
+    } catch{fail(true)} finally {
       setUploading(false);
     }
   }
@@ -471,34 +475,36 @@ export function GallerySection({ profileId }: { profileId: number }) {
   return (
     <div className="space-y-5">
       <div className="glass-strong rounded-3xl p-6 text-center">
+        {failed&&<button role="alert" onClick={fetchPhotos}>{copy(lang)("failed")}</button>}
         <span className="text-3xl block mb-2">📸</span>
-        <h3 className="text-white font-semibold mb-1">{lang === "fr" ? "Photo du mois" : "Photo of the month"}</h3>
+        <h3 className="text-white font-semibold mb-1">{ui(lang,"RankGallery.photo_of_the_month")}</h3>
         <p className="text-gray-400 text-sm mb-4">
           {alreadyThisMonth
-            ? (lang === "fr" ? "Tu as déjà ajouté ta photo pour ce mois-ci — reviens le mois prochain !" : "You already added your photo for this month — come back next month!")
-            : (lang === "fr" ? "Débloque ta photo de progression de ce mois pour l'ajouter à ta galerie." : "Unlock this month's progress photo to add it to your gallery.")}
+            ? (ui(lang,"RankGallery.you_already_added_your_photo_for"))
+            : (ui(lang,"RankGallery.unlock_this_month_s_progress_photo"))}
         </p>
         <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handleFileSelect} className="hidden" />
         <button
           onClick={() => fileInputRef.current?.click()}
           className="px-6 py-3 rounded-xl bg-gradient-to-r from-primary-500 to-primary-600 text-white font-medium active:scale-95 transition-transform"
         >
-          {alreadyThisMonth ? (lang === "fr" ? "Remplacer la photo de ce mois" : "Replace this month's photo") : (lang === "fr" ? "Prendre / choisir une photo" : "Take / choose a photo")}
+          {alreadyThisMonth ? (ui(lang,"RankGallery.replace_this_month_s_photo")) : (ui(lang,"RankGallery.take_choose_a_photo"))}
         </button>
       </div>
 
       {preview && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={() => setPreview(null)}>
           <div className="glass-strong rounded-3xl p-5 max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
-            <img src={preview} alt={lang === "fr" ? "Aperçu" : "Preview"} className="w-full rounded-2xl mb-4 max-h-80 object-cover" />
+            {failed&&<p role="alert">{copy(lang)("error")}</p>}
+            <NextImage unoptimized width={900} height={900} style={{height:"auto"}} src={preview} alt={ui(lang,"RankGallery.preview")} className="w-full rounded-2xl mb-4 max-h-80 object-cover" />
             <div className="flex gap-3">
-              <button onClick={() => setPreview(null)} className="flex-1 py-3 rounded-xl glass text-gray-300">{lang === "fr" ? "Annuler" : "Cancel"}</button>
+              <button onClick={() => setPreview(null)} className="flex-1 py-3 rounded-xl glass text-gray-300">{ui(lang,"RankGallery.cancel")}</button>
               <button
                 onClick={confirmUpload}
                 disabled={uploading}
                 className="flex-1 py-3 rounded-xl bg-primary-500 text-white font-medium disabled:opacity-60"
               >
-                {uploading ? "..." : (lang === "fr" ? "Confirmer" : "Confirm")}
+                {uploading ? "..." : (ui(lang,"RankGallery.confirm"))}
               </button>
             </div>
           </div>
@@ -512,17 +518,26 @@ export function GallerySection({ profileId }: { profileId: number }) {
               <p className="text-white font-medium">{monthLabel(viewerPhoto.monthKey, lang)}</p>
               <button onClick={() => setViewerPhoto(null)} className="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center">✕</button>
             </div>
-            <img src={viewerPhoto.photoData} alt={monthLabel(viewerPhoto.monthKey, lang)} className="w-full rounded-2xl" />
+            <button className="gb-btn" onClick={async()=>{
+              if(!confirm(copy(lang)("sharePhoto")))return;
+              try{
+                const blob=await (await fetch(viewerPhoto.photoData)).blob();
+                const files=[new File([blob],"go-beyond.jpg",{type:blob.type})];
+                if(navigator.canShare?.({files}))await navigator.share({files});
+                else{const a=document.createElement("a");a.href=viewerPhoto.photoData;a.download="go-beyond.jpg";a.click()}
+              }catch(e){if(!(e instanceof DOMException&&e.name==="AbortError"))fail(true)}
+            }}>{copy(lang)("share")}</button>
+            <NextImage unoptimized width={900} height={900} style={{height:"auto"}} src={viewerPhoto.photoData} alt={monthLabel(viewerPhoto.monthKey, lang)} className="w-full rounded-2xl" />
           </div>
         </div>
       )}
 
       <div>
-        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">{lang === "fr" ? "Historique" : "History"} ({photos.length})</h3>
+        <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">{ui(lang,"RankGallery.history")} ({photos.length})</h3>
         {photos.length === 0 ? (
           <div className="text-center py-10 glass rounded-2xl">
             <span className="text-3xl block mb-2">🗂️</span>
-            <p className="text-gray-500 text-sm">{lang === "fr" ? "Aucune photo pour l'instant" : "No photos yet"}</p>
+            <p className="text-gray-500 text-sm">{ui(lang,"RankGallery.no_photos_yet")}</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -532,7 +547,7 @@ export function GallerySection({ profileId }: { profileId: number }) {
                 onClick={() => setViewerPhoto(p)}
                 className="relative aspect-square rounded-2xl overflow-hidden group card-hover"
               >
-                <img src={p.photoData} alt={monthLabel(p.monthKey, lang)} className="w-full h-full object-cover" />
+                <NextImage unoptimized width={900} height={900} src={p.photoData} alt={monthLabel(p.monthKey, lang)} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
                 <span className="absolute bottom-2 left-2 text-[11px] text-white font-medium">{monthLabel(p.monthKey, lang)}</span>
               </button>

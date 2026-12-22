@@ -1,7 +1,8 @@
 "use client";
+import {ui} from "@/lib/ui-copy";
 
 import { useState } from "react";
-import { AVATARS } from "@/lib/avatars";
+import {copy} from "@/lib/connected/copy";
 import { useLang } from "@/lib/i18n";
 
 interface ProfileSetupProps {
@@ -25,6 +26,7 @@ interface ProfileData {
 export default function ProfileSetup({ onComplete, existingProfile }: ProfileSetupProps) {
   const { lang } = useLang();
   const [step, setStep] = useState(0);
+  const [error,fail]=useState(false);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<ProfileData>({
     name: existingProfile?.name || "",
@@ -33,18 +35,19 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
     height: existingProfile?.height || 170,
     gender: existingProfile?.gender || "male",
     activityLevel: existingProfile?.activityLevel || "moderate",
-    goal: existingProfile?.goal || "lose_weight",
+    goal: existingProfile?.goal || "maintain",
     targetWeight: existingProfile?.targetWeight || undefined,
-    avatar: existingProfile?.avatar || "eclair",
+    avatar: existingProfile?.avatar ?? null,
   });
 
   const steps = [
-    { title: "About You", icon: "👤", description: "Tell us your name and age" },
-    { title: "Body Metrics", icon: "📏", description: "Your physical measurements" },
-    { title: "Your Goals", icon: "🎯", description: "What do you want to achieve?" },
+    { title: ui(lang,"ProfileSetup.about_you"), icon: "👤", description: ui(lang,"ProfileSetup.tell_us_your_name_and_age") },
+    { title: ui(lang,"ProfileSetup.body_metrics"), icon: "📏", description: ui(lang,"ProfileSetup.your_physical_measurements") },
+    { title: ui(lang,"ProfileSetup.your_goals"), icon: "🎯", description: ui(lang,"ProfileSetup.what_do_you_want_to_achieve") },
   ];
 
   const handleSubmit = async () => {
+    fail(false);
     setLoading(true);
     try {
       const method = existingProfile?.id ? "PUT" : "POST";
@@ -56,11 +59,12 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
         body: JSON.stringify(body),
       });
 
+      if (!res.ok)throw Error();
       if (res.ok) {
         onComplete();
       }
-    } catch (error) {
-      console.error("Error saving profile:", error);
+    } catch {
+      fail(true);
     } finally {
       setLoading(false);
     }
@@ -78,7 +82,7 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
           </div>
           </div>
           <h1 className="text-4xl font-bold mt-5 text-gradient">GO BEYOND</h1>
-          <p className="text-gray-400 mt-2">{lang === "fr" ? "Ton compagnon d’entraînement complet" : "Your complete training companion"}</p>
+          <p className="text-gray-400 mt-2">{ui(lang,"ProfileSetup.your_complete_training_companion")}</p>
         </div>
 
         {/* Step indicators */}
@@ -118,44 +122,22 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
 
         {/* Form card */}
         <div className="glass-strong rounded-3xl p-6 shadow-2xl animate-scale-in">
+          {error&&<p role="alert">{copy(lang)("error")}</p>}
           {step === 0 && (
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">{lang === "fr" ? "Ton Prénom" : "Your Name"}</label>
+                <label className="block text-sm font-medium text-gray-300 mb-2">{ui(lang,"ProfileSetup.your_name")}</label>
                 <input
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   className="w-full px-4 py-4 input-modern rounded-2xl text-white placeholder-gray-500 focus:outline-none"
-                  placeholder={lang === "fr" ? "Entre ton prénom" : "Enter your name"}
+                  placeholder={ui(lang,"ProfileSetup.enter_your_name")}
                   autoFocus
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">{lang === "fr" ? "Choisis ton avatar" : "Choose your avatar"}</label>
-                <div className="grid grid-cols-4 gap-2.5">
-                  {AVATARS.map((a) => {
-                    const selected = form.avatar === a.id;
-                    return (
-                      <button
-                        key={a.id}
-                        type="button"
-                        onClick={() => setForm({ ...form, avatar: a.id })}
-                        className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl transition-all active:scale-95 ${
-                          selected ? "ring-2" : "bg-white/5"
-                        }`}
-                        style={selected ? { background: `${a.primary}22`, boxShadow: `0 0 0 2px ${a.primary}` } : undefined}
-                      >
-                        <span className="text-2xl">{a.emoji}</span>
-                        <span className="text-[10px] font-medium" style={{ color: selected ? a.primary : "#9ca3af" }}>{a.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="text-xs text-gray-500 mt-2 text-center">{AVATARS.find((a) => a.id === form.avatar)?.desc}</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">{lang === "fr" ? "Âge" : "Age"}</label>
+                <label className="block text-sm font-medium text-gray-300 mb-2">{ui(lang,"ProfileSetup.age")}</label>
                 <input
                   type="number"
                   value={form.age || ""}
@@ -164,11 +146,11 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-3">{lang === "fr" ? "Genre" : "Gender"}</label>
+                <label className="block text-sm font-medium text-gray-300 mb-3">{ui(lang,"ProfileSetup.gender")}</label>
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    { value: "male", label: lang === "fr" ? "Homme" : "Male", icon: "♂️" },
-                    { value: "female", label: lang === "fr" ? "Femme" : "Female", icon: "♀️" },
+                    { value: "male", label: ui(lang,"ProfileSetup.male"), icon: "♂️" },
+                    { value: "female", label: ui(lang,"ProfileSetup.female"), icon: "♀️" },
                   ].map((g) => (
                     <button
                       key={g.value}
@@ -193,7 +175,7 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
           {step === 1 && (
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">{lang === "fr" ? "Poids" : "Weight"}</label>
+                <label className="block text-sm font-medium text-gray-300 mb-2">{ui(lang,"ProfileSetup.weight")}</label>
                 <div className="relative">
                   <input
                     type="number"
@@ -206,7 +188,7 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">{lang === "fr" ? "Taille" : "Height"}</label>
+                <label className="block text-sm font-medium text-gray-300 mb-2">{ui(lang,"ProfileSetup.height")}</label>
                 <div className="relative">
                   <input
                     type="number"
@@ -218,14 +200,14 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">{lang === "fr" ? "Poids Cible" : "Target Weight"} <span className="text-gray-500">(optionnel)</span></label>
+                <label className="block text-sm font-medium text-gray-300 mb-2">{ui(lang,"ProfileSetup.target_weight")} <span className="text-gray-500">{ui(lang,"ProfileSetup.optional")}</span></label>
                 <div className="relative">
                   <input
                     type="number"
                     value={form.targetWeight || ""}
                     onChange={(e) => setForm({ ...form, targetWeight: e.target.value ? parseFloat(e.target.value) : undefined })}
                     className="w-full px-4 py-4 pr-12 input-modern rounded-2xl text-white placeholder-gray-500 focus:outline-none"
-                    placeholder={lang === "fr" ? "Ton poids cible" : "Your goal weight"}
+                    placeholder={ui(lang,"ProfileSetup.your_goal_weight")}
                     step="0.1"
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-medium">kg</span>
@@ -237,14 +219,14 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
           {step === 2 && (
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-3">{lang === "fr" ? "Niveau d’Activité" : "Activity Level"}</label>
+                <label className="block text-sm font-medium text-gray-300 mb-3">{ui(lang,"ProfileSetup.activity_level")}</label>
                 <div className="space-y-2">
                   {[
-                    { value: "sedentary", label: lang === "fr" ? "Sédentaire" : "Sedentary", desc: lang === "fr" ? "Peu ou pas d’exercice" : "Little or no exercise", icon: "🪑" },
-                    { value: "light", label: lang === "fr" ? "Légèrement Actif" : "Lightly Active", desc: lang === "fr" ? "Exercice léger 1-3 jours/semaine" : "Light exercise 1-3 days/week", icon: "🚶" },
-                    { value: "moderate", label: lang === "fr" ? "Modérément Actif" : "Moderately Active", desc: lang === "fr" ? "Exercice modéré 3-5 jours/semaine" : "Moderate exercise 3-5 days/week", icon: "🏃" },
-                    { value: "active", label: lang === "fr" ? "Très Actif" : "Very Active", desc: lang === "fr" ? "Exercice intense 6-7 jours/semaine" : "Hard exercise 6-7 days/week", icon: "💪" },
-                    { value: "very_active", label: "Extra Active", desc: "Very intense exercise daily", icon: "🏋️" },
+                    { value: "sedentary", label: ui(lang,"ProfileSetup.sedentary"), desc: ui(lang,"ProfileSetup.little_or_no_exercise"), icon: "🪑" },
+                    { value: "light", label: ui(lang,"ProfileSetup.lightly_active"), desc: ui(lang,"ProfileSetup.light_exercise_1_3_days_week"), icon: "🚶" },
+                    { value: "moderate", label: ui(lang,"ProfileSetup.moderately_active"), desc: ui(lang,"ProfileSetup.moderate_exercise_3_5_days_week"), icon: "🏃" },
+                    { value: "active", label: ui(lang,"ProfileSetup.very_active"), desc: ui(lang,"ProfileSetup.hard_exercise_6_7_days_week"), icon: "💪" },
+                    { value: "very_active", label: ui(lang,"ProfileSetup.extra_active"), desc: ui(lang,"ProfileSetup.very_intense_exercise_daily"), icon: "🏋️" },
                   ].map((level) => (
                     <button
                       key={level.value}
@@ -274,12 +256,12 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-3">{lang === "fr" ? "Ton Objectif" : "Your Goal"}</label>
+                <label className="block text-sm font-medium text-gray-300 mb-3">{ui(lang,"ProfileSetup.your_goal")}</label>
                 <div className="grid grid-cols-1 gap-2">
                   {[
-                    { value: "lose_weight", label: lang === "fr" ? "Perdre du Poids" : "Lose Weight", desc: lang === "fr" ? "Brûler les graisses & s'affiner" : "Burn fat & slim down", icon: "🔥", color: "from-blue-500 to-cyan-500" },
-                    { value: "gain_muscle", label: lang === "fr" ? "Prendre du Muscle" : "Build Muscle", desc: lang === "fr" ? "Gagner force & masse" : "Gain strength & mass", icon: "💪", color: "from-orange-500 to-red-500" },
-                    { value: "maintain", label: lang === "fr" ? "Maintenir le Poids" : "Maintain Weight", desc: lang === "fr" ? "Rester en forme & en bonne santé" : "Stay fit & healthy", icon: "⚖️", color: "from-green-500 to-emerald-500" },
+                    { value: "lose_weight", label: ui(lang,"ProfileSetup.lose_weight"), desc: ui(lang,"ProfileSetup.burn_fat_slim_down"), icon: "🔥", color: "from-blue-500 to-cyan-500" },
+                    { value: "gain_muscle", label: ui(lang,"ProfileSetup.build_muscle"), desc: ui(lang,"ProfileSetup.gain_strength_mass"), icon: "💪", color: "from-orange-500 to-red-500" },
+                    { value: "maintain", label: ui(lang,"ProfileSetup.maintain_weight"), desc: ui(lang,"ProfileSetup.stay_fit_healthy"), icon: "⚖️", color: "from-green-500 to-emerald-500" },
                   ].map((g) => (
                     <button
                       key={g.value}
@@ -313,7 +295,7 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
                 onClick={() => setStep(step - 1)}
                 className="px-6 py-3.5 rounded-xl bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white transition-all font-medium"
               >
-                {lang === "fr" ? "Retour" : "Back"}
+                {ui(lang,"ProfileSetup.back")}
               </button>
             )}
             {step < 2 ? (
@@ -322,7 +304,7 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
                 disabled={step === 0 && !form.name}
                 className="flex-1 px-6 py-3.5 btn-primary rounded-xl text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
               >
-                {lang === "fr" ? "Continuer" : "Continue"}
+                {ui(lang,"ProfileSetup.continue")}
               </button>
             ) : (
               <button
@@ -333,12 +315,12 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    {lang === "fr" ? "Enregistrement..." : "Saving..."}
+                    {ui(lang,"ProfileSetup.saving")}
                   </span>
                 ) : existingProfile?.id ? (
-                  lang === "fr" ? "Mettre à jour le profil" : "Update Profile"
+                  ui(lang,"ProfileSetup.update_profile")
                 ) : (
-                  <>{lang === "fr" ? "C’est parti 🚀" : "Get Started 🚀"}</>
+                  <>{ui(lang,"ProfileSetup.get_started")}</>
                 )}
               </button>
             )}
@@ -347,7 +329,7 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
 
         {/* Footer */}
         <p className="text-center text-gray-600 text-xs mt-6">
-          {lang === "fr" ? "En continuant, tu acceptes nos Conditions d’Utilisation" : "By continuing, you agree to our Terms of Service"}
+          {ui(lang,"ProfileSetup.by_continuing_you_agree_to_our")}
         </p>
 
         {existingProfile?.id && <DangerZone profileId={existingProfile.id} />}
@@ -359,55 +341,57 @@ export default function ProfileSetup({ onComplete, existingProfile }: ProfileSet
 function DangerZone({ profileId }: { profileId: number }) {
   const { lang } = useLang();
   const [confirming, setConfirming] = useState(false);
+  const [failed,failReset]=useState(false);
   const [resetting, setResetting] = useState(false);
   const [done, setDone] = useState(false);
 
   async function handleReset() {
     setResetting(true);
     try {
-      await fetch("/api/profile/reset", {
+      const res=await fetch("/api/profile/reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ profileId }),
       });
+      if(!res.ok)throw Error();
+      localStorage.removeItem("gb_last_rank_"+profileId);
       setDone(true);
       setConfirming(false);
-    } finally {
+    }catch{failReset(true)} finally {
       setResetting(false);
     }
   }
 
   return (
     <div className="mt-8 pt-6 border-t border-white/5">
-      <h3 className="text-xs font-semibold text-red-400/70 uppercase tracking-wider mb-3">{lang === "fr" ? "Zone dangereuse" : "Danger zone"}</h3>
+      <h3 className="text-xs font-semibold text-red-400/70 uppercase tracking-wider mb-3">{ui(lang,"ProfileSetup.danger_zone")}</h3>
+      {failed&&<p role="alert">{copy(lang)("error")}</p>}
       {done ? (
         <p className="text-sm text-primary-400 bg-primary-500/10 border border-primary-500/20 rounded-xl px-4 py-3">
-          {lang === "fr" ? "✓ Progression réinitialisée. Recharge l’app pour voir les changements." : "✓ Progress reset. Reload the app to see the changes."}
+          {ui(lang,"ProfileSetup.progress_reset_reload_the_app_to")}
         </p>
       ) : !confirming ? (
         <button
           onClick={() => setConfirming(true)}
           className="w-full py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-medium hover:bg-red-500/15 transition-colors"
         >
-          {lang === "fr" ? "Réinitialiser ma progression" : "Reset my progress"}
+          {ui(lang,"ProfileSetup.reset_my_progress")}
         </button>
       ) : (
         <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 space-y-3">
           <p className="text-sm text-red-300">
-            {lang === "fr"
-              ? <>Ça supprime <strong>définitivement</strong> ton historique de poids, tes repas et séances loggés, tes photos de progression et ton rang (il repartira de zéro). Ton compte et tes infos de profil (nom, taille, objectif...) sont conservés. Cette action est irréversible.</>
-              : <>This <strong>permanently</strong> deletes your weight history, logged meals and workouts, progress photos, and your rank (it will restart from zero). Your account and profile info (name, height, goal...) are kept. This action is irreversible.</>}
+            {copy(lang)("resetWarning")}
           </p>
           <div className="flex gap-2">
             <button onClick={() => setConfirming(false)} className="flex-1 py-2.5 rounded-lg bg-white/5 text-gray-300 text-sm">
-              {lang === "fr" ? "Annuler" : "Cancel"}
+              {ui(lang,"ProfileSetup.cancel")}
             </button>
             <button
               onClick={handleReset}
               disabled={resetting}
               className="flex-1 py-2.5 rounded-lg bg-red-500 text-white text-sm font-medium disabled:opacity-60"
             >
-              {resetting ? "..." : (lang === "fr" ? "Oui, tout effacer" : "Yes, erase everything")}
+              {resetting ? "..." : (ui(lang,"ProfileSetup.yes_erase_everything"))}
             </button>
           </div>
         </div>

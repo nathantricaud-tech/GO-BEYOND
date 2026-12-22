@@ -1,3 +1,4 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { foodLogs, workoutLogs } from "@/db/schema";
@@ -7,6 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
+    if (!profileId || !await owner(request,profileId)) return forbidden();
     const month = searchParams.get("month"); // "YYYY-MM"
     if (!profileId || !month) {
       return NextResponse.json({ error: "profileId and month are required" }, { status: 400 });

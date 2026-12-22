@@ -111,13 +111,33 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("fr");
 
   useEffect(() => {
-    const stored = typeof window !== "undefined" ? (localStorage.getItem("gb_lang") as Lang | null) : null;
-    if (stored === "fr" || stored === "en") setLangState(stored);
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem("gb_lang");
+    } catch {
+      /* Storage is optional in private windows. */
+    }
+    if (stored === "fr" || stored === "en") {
+      const preference = stored;
+      queueMicrotask(() => setLangState(preference));
+    }
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = "GO BEYOND · The Connected Update";
+    const manifest = document.querySelector('link[rel="manifest"]');
+    manifest?.setAttribute("href", lang === "en" ? "/manifest-en.json" : "/manifest.json");
+    document.querySelector('meta[name="description"]')?.setAttribute("content", DICT[lang]["auth.tagline"]);
+  }, [lang]);
 
   function setLang(l: Lang) {
     setLangState(l);
-    if (typeof window !== "undefined") localStorage.setItem("gb_lang", l);
+    try {
+      localStorage.setItem("gb_lang", l);
+    } catch {
+      /* Keep the in-memory preference. */
+    }
   }
 
   function t(key: DictKey): string {

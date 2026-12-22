@@ -1,4 +1,6 @@
 "use client";
+import {ui} from "@/lib/ui-copy";
+import {HomeCompanion} from "./connected/Hub";
 import {HomeBadge} from "./RankCinema";
 import {RobotReminders} from "./RobotReminders";
 import { Pixel } from "./Pixels";
@@ -71,7 +73,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
     }
   }, [profile.id, today]);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  useEffect(() => { void Promise.resolve().then(fetchAll); }, [fetchAll]);
 
   const deleteWorkout = async (id: number) => {
     try {
@@ -105,28 +107,18 @@ export default function Dashboard({ profile }: { profile: Profile }) {
   const waterPct = Math.min((waterGlasses / waterTarget) * 100, 100);
 
   const getBMIInfo = (b: number) => {
-    if (b < 18.5) return { label: lang === "fr" ? "Maigreur" : "Underweight", color: "text-blue-400", bg: "bg-blue-500/20" };
-    if (b < 25) return { label: lang === "fr" ? "Normal" : "Normal", color: "text-green-400", bg: "bg-green-500/20" };
-    if (b < 30) return { label: lang === "fr" ? "Surpoids" : "Overweight", color: "text-yellow-400", bg: "bg-yellow-500/20" };
-    return { label: lang === "fr" ? "Obésité" : "Obese", color: "text-red-400", bg: "bg-red-500/20" };
+    if (b < 18.5) return { label: ui(lang,"Dashboard.underweight"), color: "text-blue-400", bg: "bg-blue-500/20" };
+    if (b < 25) return { label: ui(lang,"dashboard.normal"), color: "text-green-400", bg: "bg-green-500/20" };
+    if (b < 30) return { label: ui(lang,"Dashboard.overweight"), color: "text-yellow-400", bg: "bg-yellow-500/20" };
+    return { label: ui(lang,"Dashboard.obese"), color: "text-red-400", bg: "bg-red-500/20" };
   };
   const bmiInfo = getBMIInfo(bmi);
 
   const goalEmoji = profile.goal === "lose_weight" ? "🔥" : profile.goal === "gain_muscle" ? "💪" : "⚖️";
-  const goalLabel = lang === "fr"
-    ? (profile.goal === "lose_weight" ? "Perte de poids" : profile.goal === "gain_muscle" ? "Prise de muscle" : "Maintien")
-    : (profile.goal === "lose_weight" ? "Lose Weight" : profile.goal === "gain_muscle" ? "Build Muscle" : "Maintain");
-
+  const goalLabel = ui(lang,profile.goal==="lose_weight"?"goal.lose":profile.goal==="gain_muscle"?"goal.gain":"goal.maintain");
   const getGreeting = () => {
     const h = new Date().getHours();
-    if (lang === "fr") {
-      if (h < 12) return "Bonjour";
-      if (h < 18) return "Bon après-midi";
-      return "Bonsoir";
-    }
-    if (h < 12) return "Good morning";
-    if (h < 18) return "Good afternoon";
-    return "Good evening";
+    return ui(lang,h<12?"dashboard.goodmorning":h<18?"dashboard.goodafternoon":"dashboard.goodevening");
   };
 
   if (loading) {
@@ -135,18 +127,22 @@ export default function Dashboard({ profile }: { profile: Profile }) {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Welcome */}
       <div className="gb-ridge relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600/30 via-primary-500/20 to-teal-600/10 p-6 border border-primary-500/20">
         <div className="bit-sky absolute top-0 right-0 w-64 h-64 bg-primary-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
         <div className="relative">
           <div className="min-w-0">
-            <p className="text-primary-300/80 text-sm font-medium">{getGreeting()}</p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1 truncate">{profile.name} <span className="inline-block animate-bounce-subtle"><Pixel name="bot" size={30}/></span></h2>
+            <div className="gb-welcome">
+              <div className="min-w-0">
+                <p className="text-primary-300/80 text-sm font-medium">{getGreeting()}</p>
+                <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1 truncate">{profile.name}</h2>
+              </div>
+              <HomeCompanion/>
+            </div>
             <p className="text-gray-300 mt-2 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-primary-400 animate-pulse" />
-              <span className="text-gradient font-semibold">{remaining > 0 ? remaining : 0}</span> kcal {lang === "fr" ? "restantes" : "remaining"}
+              <span className="text-gradient font-semibold">{remaining > 0 ? remaining : 0}</span> kcal {ui(lang,"Dashboard.remaining")}
             </p>
-            <div className="flex flex-wrap gap-2 items-center mt-3"><HomeBadge profileId={profile.id}/><div className="glass px-4 py-2.5 rounded-2xl flex items-center gap-2 w-fit">
+            <div className="flex flex-wrap gap-2 items-center mt-3"><HomeBadge/><div className="glass px-4 py-2.5 rounded-2xl flex items-center gap-2 w-fit">
               <span className="text-xl">{goalEmoji}</span>
               <span className="text-sm font-medium text-white">{goalLabel}</span></div>
             </div>
@@ -163,19 +159,19 @@ export default function Dashboard({ profile }: { profile: Profile }) {
         <div className="glass rounded-2xl p-4 text-center card-hover">
           <div className="w-10 h-10 mx-auto rounded-xl bg-orange-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="training"/></span></div>
           <span className="text-2xl font-bold text-orange-400">{todayWorkouts.length}</span>
-          <p className="text-xs text-gray-500 mt-0.5">{lang === "fr" ? "Exercices" : "Exercises"}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{ui(lang,"Dashboard.exercises")}</p>
         </div>
         {/* Calories Burned */}
         <div className="glass rounded-2xl p-4 text-center card-hover">
           <div className="w-10 h-10 mx-auto rounded-xl bg-red-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="fire"/></span></div>
           <span className="text-2xl font-bold text-red-400">{totalBurned}</span>
-          <p className="text-xs text-gray-500 mt-0.5">kcal {lang === "fr" ? "brûlées" : "burned"}</p>
+          <p className="text-xs text-gray-500 mt-0.5">kcal {ui(lang,"Dashboard.burned")}</p>
         </div>
         {/* Workout Minutes */}
         <div className="glass rounded-2xl p-4 text-center card-hover">
           <div className="w-10 h-10 mx-auto rounded-xl bg-blue-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="timer"/></span></div>
           <span className="text-2xl font-bold text-blue-400">{totalWorkoutMins}</span>
-          <p className="text-xs text-gray-500 mt-0.5">min {lang === "fr" ? "d’entraînement" : "trained"}</p>
+          <p className="text-xs text-gray-500 mt-0.5">min {ui(lang,"Dashboard.trained")}</p>
         </div>
       </div>
 
@@ -197,20 +193,20 @@ export default function Dashboard({ profile }: { profile: Profile }) {
               <span className="text-xs text-gray-400">/ {dailyTarget} kcal</span>
             </div>
           </div>
-          <p className="text-sm text-gray-400 mt-3 font-medium">{lang === "fr" ? "Calories Consommées" : "Calories Intake"}</p>
+          <p className="text-sm text-gray-400 mt-3 font-medium">{ui(lang,"Dashboard.calories_intake")}</p>
         </div>
 
         {/* Water Tracker */}
         <div className="glass rounded-3xl p-6 card-hover">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-4">
             <span className="w-6 h-6 rounded-lg bg-blue-500/20 flex items-center justify-center text-sm"><Pixel name="drop" size={18}/></span>
-            {lang === "fr" ? "Suivi de l’Eau" : "Water Tracker"}
+            {ui(lang,"Dashboard.water_tracker")}
           </h3>
           <div className="flex items-center justify-center gap-4 mb-4">
             <button onClick={() => addWater(-1)} className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xl transition-all active:scale-90">−</button>
             <div className="text-center">
               <span className="text-4xl font-bold text-blue-400">{waterGlasses}</span>
-              <span className="text-gray-500 text-sm block">/ {waterTarget} {lang === "fr" ? "verres" : "glasses"}</span>
+              <span className="text-gray-500 text-sm block">/ {waterTarget} {ui(lang,"Dashboard.glasses")}</span>
             </div>
             <button onClick={() => addWater(1)} className="w-10 h-10 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 flex items-center justify-center text-xl transition-all active:scale-90">+</button>
           </div>
@@ -228,17 +224,17 @@ export default function Dashboard({ profile }: { profile: Profile }) {
         <div className="glass rounded-3xl p-6 card-hover">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-4">
             <span className="w-6 h-6 rounded-lg bg-purple-500/20 flex items-center justify-center text-sm"><Pixel name="progress" size={18}/></span>
-            {lang === "fr" ? "Tes Stats" : "Your Stats"}
+            {ui(lang,"Dashboard.your_stats")}
           </h3>
           <div className="space-y-2.5">
             <div className={`flex items-center justify-between p-3 rounded-xl ${bmiInfo.bg} border border-white/5`}>
-              <span className="text-gray-300 text-sm">{lang === "fr" ? "IMC" : "BMI"}</span>
+              <span className="text-gray-300 text-sm">{ui(lang,"Dashboard.bmi")}</span>
               <div className="text-right"><span className={`font-bold ${bmiInfo.color}`}>{bmi}</span><span className={`text-xs ${bmiInfo.color} block opacity-80`}>{bmiInfo.label}</span></div>
             </div>
             {[
-              { label: lang === "fr" ? "Poids" : "Weight", value: `${profile.weight} kg`, icon: "⚖️" },
-              { label: lang === "fr" ? "Taille" : "Height", value: `${profile.height} cm`, icon: "📏" },
-              ...(profile.targetWeight ? [{ label: lang === "fr" ? "Objectif" : "Target", value: `${profile.targetWeight} kg`, icon: "🎯" }] : []),
+              { label: ui(lang,"Dashboard.weight"), value: `${profile.weight} kg`, icon: "⚖️" },
+              { label: ui(lang,"Dashboard.height"), value: `${profile.height} cm`, icon: "📏" },
+              ...(profile.targetWeight ? [{ label: ui(lang,"Dashboard.target"), value: `${profile.targetWeight} kg`, icon: "🎯" }] : []),
             ].map(s => (
               <div key={s.label} className="flex items-center justify-between p-3 bg-white/5 rounded-xl">
                 <span className="text-gray-400 text-sm flex items-center gap-2"><span>{s.icon}</span>{s.label}</span>
@@ -253,13 +249,13 @@ export default function Dashboard({ profile }: { profile: Profile }) {
       <div className="glass rounded-3xl p-6 card-hover">
         <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-5">
           <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500/20 to-pink-500/20 flex items-center justify-center text-sm"><Pixel name="dots" size={18}/></span>
-          {lang === "fr" ? "Macros du Jour" : "Today’s Macros"}
+          {ui(lang,"Dashboard.today_s_macros")}
         </h3>
         <div className="grid grid-cols-3 gap-4">
           {[
-            { label: lang === "fr" ? "Protéines" : "Protein", value: totalProtein, target: macros.protein, color: "from-blue-500 to-cyan-500", emoji: "🥩" },
-            { label: lang === "fr" ? "Glucides" : "Carbs", value: totalCarbs, target: macros.carbs, color: "from-amber-500 to-orange-500", emoji: "🍞" },
-            { label: lang === "fr" ? "Lipides" : "Fat", value: totalFat, target: macros.fat, color: "from-pink-500 to-rose-500", emoji: "🥑" },
+            { label: ui(lang,"Dashboard.protein"), value: totalProtein, target: macros.protein, color: "from-blue-500 to-cyan-500", emoji: "🥩" },
+            { label: ui(lang,"Dashboard.carbs"), value: totalCarbs, target: macros.carbs, color: "from-amber-500 to-orange-500", emoji: "🍞" },
+            { label: ui(lang,"Dashboard.fat"), value: totalFat, target: macros.fat, color: "from-pink-500 to-rose-500", emoji: "🥑" },
           ].map(m => (
             <div key={m.label}>
               <div className="flex items-center gap-1.5 mb-2">
@@ -280,7 +276,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
         <div className="glass rounded-3xl p-6">
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-4">
             <span className="w-6 h-6 rounded-lg bg-orange-500/20 flex items-center justify-center text-sm"><Pixel name="training" size={18}/></span>
-            {lang === "fr" ? "Entraînement du Jour" : "Today’s Training"}
+            {ui(lang,"Dashboard.today_s_training")}
           </h3>
           <div className="space-y-2">
             {todayWorkouts.map(w => (
@@ -294,7 +290,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
                   {w.caloriesBurned ? <span className="text-red-400">🔥 {w.caloriesBurned}</span> : null}
                   <button
                     onClick={() => deleteWorkout(w.id)}
-                    aria-label={lang === "fr" ? "Supprimer cet exercice" : "Delete this exercise"}
+                    aria-label={ui(lang,"Dashboard.delete_this_exercise")}
                     className="w-6 h-6 rounded-full flex items-center justify-center text-gray-500 hover:text-red-400 hover:bg-red-500/10 transition-colors opacity-60 group-hover:opacity-100 active:scale-90"
                   >
                     ✕

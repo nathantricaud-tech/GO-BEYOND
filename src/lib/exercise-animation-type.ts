@@ -1,11 +1,10 @@
-import type { Exercise } from "./exercises-db";
 
 /**
  * Maps an exercise to one of the 15 stick-figure animation types based on
  * keywords in its name, falling back to a sensible default per category.
  * This avoids having to manually tag every single exercise in the database.
  */
-export function inferAnimationType(exercise: Exercise): string {
+export function inferAnimationType(exercise: { name: string; category: string }): string {
   const name = exercise.name.toLowerCase();
 
   const KEYWORD_MAP: [string[], string][] = [

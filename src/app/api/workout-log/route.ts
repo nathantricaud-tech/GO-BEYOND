@@ -1,3 +1,4 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { workoutLogs } from "@/db/schema";
@@ -7,6 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
+    if (!profileId || !await owner(request,profileId)) return forbidden();
     const date = searchParams.get("date");
     if (!profileId) return NextResponse.json({ error: "Missing profileId" }, { status: 400 });
 
@@ -29,9 +31,11 @@ export async function DELETE(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
+    const profile = await owner(request);
+    if (!profile) return forbidden();
     if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
-    await db.delete(workoutLogs).where(eq(workoutLogs.id, parseInt(id)));
+    await db.delete(workoutLogs).where(and(eq(workoutLogs.id, parseInt(id)), eq(workoutLogs.profileId, profile.id)));
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -43,6 +47,7 @@ export async function DELETE(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    if (!body?.profileId || !await owner(request,body?.profileId)) return forbidden();
     const result = await db.insert(workoutLogs).values({
       profileId: body.profileId,
       exerciseName: body.exerciseName,

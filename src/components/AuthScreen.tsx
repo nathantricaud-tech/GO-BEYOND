@@ -1,5 +1,8 @@
 "use client";
+import {ui} from "@/lib/ui-copy";
 
+import Sprite from "./connected/Sprite";
+import {copy} from "@/lib/connected/copy";
 import { useState } from "react";
 import { useLang } from "@/lib/i18n";
 
@@ -21,42 +24,34 @@ export default function AuthScreen({ onAuthed }: { onAuthed: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+
       if (!res.ok) {
-        setError(data.error || "Une erreur est survenue.");
+        setError(copy(lang)(res.status===409?"exists":res.status===400?"invalid":res.status===401?"auth":"failed"));
         return;
       }
       onAuthed();
     } catch {
-      setError("Impossible de contacter le serveur.");
+      setError(copy(lang)("offline"));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-mesh flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Ambient animated glow blobs — pure CSS, cheap on mobile GPUs */}
-      <div className="glow-blob glow-blob-a" />
-      <div className="glow-blob glow-blob-b" />
-
+    <div className="min-h-screen gb-auth flex items-center justify-center px-4 relative">
       <button
-        onClick={() => setLang(lang === "fr" ? "en" : "fr")}
-        className="absolute top-4 right-4 z-10 px-3 py-1.5 glass rounded-xl text-gray-300 text-xs font-medium"
+        onClick={() => setLang(lang==="fr"?"en":"fr")}
+        className="gb-lang absolute top-4 right-4 z-10 px-3 py-1.5 glass rounded-xl text-gray-300 text-xs font-medium"
       >
-        {lang === "fr" ? "🇫🇷 FR" : "🇬🇧 EN"}
+        {ui(lang,"AuthScreen.en")}
       </button>
 
       <div className="relative w-full max-w-sm">
-        <div className="text-center mb-8 animate-fade-up">
-          <div className="relative inline-block mb-4">
-            <div className="absolute inset-0 bg-primary-500/40 rounded-3xl blur-2xl animate-pulse-slow" />
-            <div className="gb-menu-mark relative w-16 h-16 flex items-center justify-center shadow-2xl shadow-primary-500/30">
-              <img alt="" width="64" height="64" src="/icons/arcade.svg" className="w-full h-full rounded-md" />
-            </div>
-          </div>
-          <h1 className="text-2xl font-bold text-gradient">GO BEYOND</h1>
-          <p className="text-gray-400 text-sm mt-1">{t("auth.tagline")}</p>
+        <div className="text-center mb-5">
+          <div className="gb-stage"><Sprite look={{robot:"Nova",stage:2,gear:{}}} mode="lab" /></div>
+          <h1>GO BEYOND</h1>
+          <p className="gb-edition">THE CONNECTED UPDATE</p>
+          <p className="text-gray-400">{copy(lang)("tagline")}</p>
         </div>
 
         <form
@@ -68,7 +63,7 @@ export default function AuthScreen({ onAuthed }: { onAuthed: () => void }) {
             {(["login", "signup"] as const).map((m) => (
               <button
                 type="button"
-                key={m}
+                key={m} aria-pressed={mode===m}
                 onClick={() => setMode(m)}
                 className={`flex-1 py-2 text-sm font-medium rounded-xl transition-all duration-300 ${
                   mode === m
@@ -89,13 +84,13 @@ export default function AuthScreen({ onAuthed }: { onAuthed: () => void }) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all"
-              placeholder="toi@exemple.com"
+              aria-label={t("auth.email")} autoComplete="email" placeholder={ui(lang,"AuthScreen.you_example_com")}
             />
           </div>
           <div>
             <label className="text-xs text-gray-400 mb-1 block">{t("auth.password")}</label>
             <input
-              type="password"
+              type="password" aria-label={t("auth.password")} autoComplete={mode==="login"?"current-password":"new-password"}
               required
               minLength={6}
               value={password}

@@ -1,7 +1,10 @@
 "use client";
+import NextImage from "next/image";
+import {ui} from "@/lib/ui-copy";
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { detectFoodFromColors } from "@/lib/food-detection";
+import {foodNames} from "@/lib/food-i18n";
 import { useLang } from "@/lib/i18n";
 
 interface Profile {
@@ -171,7 +174,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
       const res = await fetch("/api/scan-food", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: guess.query }),
+        body: JSON.stringify({ lang,query: guess.query }),
       });
       const data = await res.json();
       setResults(data.results || []);
@@ -205,7 +208,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
       const res = await fetch("/api/scan-food", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ lang,query }),
       });
       const data = await res.json();
       setResults(data.results || []);
@@ -237,6 +240,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
         }),
       });
       if (res.ok) {
+        window.dispatchEvent(new Event("gb-rank-sync"));
         setAddSuccess(true);
         setTimeout(() => {
           setAddSuccess(false);
@@ -263,21 +267,21 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
           {/* Top bar */}
           <div className="absolute top-0 left-0 right-0 z-20 p-4 bg-gradient-to-b from-black/80 to-transparent flex items-center justify-between">
             <button onClick={stopCamera} className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center text-white text-lg">✕</button>
-            <span className="text-white font-medium">{lang === "fr" ? "Scanne ton Repas" : "Scan Your Food"}</span>
+            <span className="text-white font-medium">{ui(lang,"FoodScanner.scan_your_food")}</span>
             <div className="w-10" />
           </div>
 
           {/* ── Analyzing ── */}
           {analyzing && (
             <div className="flex-1 flex flex-col items-center justify-center relative">
-              {previewImage && <img src={previewImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-30 blur-sm" />}
+              {previewImage && <NextImage unoptimized width={900} height={900} src={previewImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-30 blur-sm" />}
               <div className="relative z-10 flex flex-col items-center">
                 <div className="relative">
                   <div className="w-24 h-24 rounded-full border-4 border-primary-500/30 border-t-primary-500 animate-spin" />
                   <div className="absolute inset-0 flex items-center justify-center"><span className="text-4xl">🔍</span></div>
                 </div>
-                <p className="text-white text-lg font-medium mt-6">{lang === "fr" ? "Analyse des couleurs & formes…" : "Analyzing colors & shapes…"}</p>
-                <p className="text-gray-400 text-sm mt-2">{lang === "fr" ? "Détection du type d’aliment" : "Detecting food type"}</p>
+                <p className="text-white text-lg font-medium mt-6">{ui(lang,"FoodScanner.analyzing_colors_shapes")}</p>
+                <p className="text-gray-400 text-sm mt-2">{ui(lang,"FoodScanner.detecting_food_type")}</p>
               </div>
             </div>
           )}
@@ -285,11 +289,11 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
           {/* ── Guesses result ── */}
           {showGuesses && (
             <div className="flex-1 flex flex-col relative">
-              {previewImage && <img src={previewImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" />}
+              {previewImage && <NextImage unoptimized width={900} height={900} src={previewImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-20" />}
               <div className="flex-1" />
               <div className="relative z-10 p-5 bg-gradient-to-t from-black via-black/95 to-black/60 rounded-t-3xl">
-                <h3 className="text-white font-bold text-lg mb-1">{lang === "fr" ? "Qu’avons-nous détecté ?" : "What did we detect?"}</h3>
-                <p className="text-gray-400 text-sm mb-4">{lang === "fr" ? "Choisis l’aliment qui correspond à ta photo" : "Pick the food that matches your photo"}</p>
+                <h3 className="text-white font-bold text-lg mb-1">{ui(lang,"FoodScanner.what_did_we_detect")}</h3>
+                <p className="text-gray-400 text-sm mb-4">{ui(lang,"FoodScanner.pick_the_food_that_matches_your")}</p>
                 <div className="space-y-2">
                   {guesses.map((g, i) => (
                     <button
@@ -302,7 +306,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
                         <div className="w-10 h-10 rounded-xl bg-primary-500/20 flex items-center justify-center text-lg">
                           {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "🍽️"}
                         </div>
-                        <span className="text-white font-medium">{g.label}</span>
+                        <span className="text-white font-medium">{lang==="fr"?foodNames[g.query]??g.label:g.label}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="w-16 h-2 bg-white/10 rounded-full overflow-hidden">
@@ -319,7 +323,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
                     onClick={dismissGuesses}
                     className="flex-1 py-3 rounded-xl bg-white/10 text-gray-300 font-medium hover:bg-white/20 transition-all text-sm"
                   >
-                    ❌ Not what I see — search manually
+                    {ui(lang,"FoodScanner.search_manually")}
                   </button>
                 </div>
               </div>
@@ -330,10 +334,10 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
           {cameraError && !analyzing && !showGuesses && (
             <div className="flex-1 flex flex-col items-center justify-center px-6">
               <div className="w-20 h-20 rounded-3xl bg-white/10 flex items-center justify-center mb-5"><span className="text-4xl">📷</span></div>
-              <h3 className="text-xl font-bold text-white text-center">{lang === "fr" ? "Caméra indisponible" : "Camera not available"}</h3>
-              <p className="text-gray-400 text-center mt-2 max-w-xs">{lang === "fr" ? "Ton navigateur a bloqué l’accès à la caméra. Importe une photo à la place." : "Your browser blocked camera access. Upload a photo instead."}</p>
-              <button onClick={() => { stopCamera(); fileInputRef.current?.click(); }} className="mt-6 btn-primary px-8 py-3 rounded-xl text-white font-semibold">📁 Upload a Photo</button>
-              <button onClick={stopCamera} className="mt-3 text-gray-500 hover:text-white text-sm transition-colors">{lang === "fr" ? "Annuler" : "Cancel"}</button>
+              <h3 className="text-xl font-bold text-white text-center">{ui(lang,"FoodScanner.camera_not_available")}</h3>
+              <p className="text-gray-400 text-center mt-2 max-w-xs">{ui(lang,"FoodScanner.your_browser_blocked_camera_access_upload")}</p>
+              <button onClick={() => { stopCamera(); fileInputRef.current?.click(); }} className="mt-6 btn-primary px-8 py-3 rounded-xl text-white font-semibold">{ui(lang,"FoodScanner.upload_a_photo")}</button>
+              <button onClick={stopCamera} className="mt-3 text-gray-500 hover:text-white text-sm transition-colors">{ui(lang,"FoodScanner.cancel")}</button>
             </div>
           )}
 
@@ -357,7 +361,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
                       <div className="w-16 h-16 rounded-full border-4 border-black/10" />
                     </button>
                   </div>
-                  <p className="text-center text-white/60 text-sm mt-4">{lang === "fr" ? "Vise ton plat et appuie pour capturer" : "Point at your food and tap to capture"}</p>
+                  <p className="text-center text-white/60 text-sm mt-4">{ui(lang,"FoodScanner.point_at_your_food_and_tap")}</p>
                 </div>
               )}
               {!cameraReady && (
@@ -377,8 +381,8 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
         <div className="relative flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/30"><span className="text-2xl">📸</span></div>
           <div>
-            <h2 className="text-2xl font-bold text-white">{lang === "fr" ? "Scanner Alimentaire" : "Food Scanner"}</h2>
-            <p className="text-blue-300/80 text-sm">{lang === "fr" ? "Scanne ou recherche pour suivre ta nutrition" : "Scan or search to track nutrition"}</p>
+            <h2 className="text-2xl font-bold text-white">{ui(lang,"FoodScanner.food_scanner")}</h2>
+            <p className="text-blue-300/80 text-sm">{ui(lang,"FoodScanner.scan_or_search_to_track_nutrition")}</p>
           </div>
         </div>
       </div>
@@ -389,15 +393,15 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
           <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
           <div className="relative flex flex-col items-center gap-2 text-center">
             <span className="text-3xl">📷</span>
-            <span className="text-white font-semibold">{lang === "fr" ? "Ouvrir la Caméra" : "Open Camera"}</span>
-            <span className="text-primary-100/80 text-xs">{lang === "fr" ? "Prendre une photo" : "Take a photo"}</span>
+            <span className="text-white font-semibold">{ui(lang,"FoodScanner.open_camera")}</span>
+            <span className="text-primary-100/80 text-xs">{ui(lang,"FoodScanner.take_a_photo")}</span>
           </div>
         </button>
         <button onClick={() => fileInputRef.current?.click()} className="relative overflow-hidden group rounded-2xl p-5 glass hover:bg-white/10 transition-all hover:scale-[1.02] active:scale-[0.98]">
           <div className="relative flex flex-col items-center gap-2 text-center">
             <span className="text-3xl">📁</span>
-            <span className="text-white font-semibold">{lang === "fr" ? "Importer une Photo" : "Upload Photo"}</span>
-            <span className="text-gray-400 text-xs">{lang === "fr" ? "Depuis la galerie" : "From gallery"}</span>
+            <span className="text-white font-semibold">{ui(lang,"FoodScanner.upload_photo")}</span>
+            <span className="text-gray-400 text-xs">{ui(lang,"FoodScanner.from_gallery")}</span>
           </div>
         </button>
       </div>
@@ -410,7 +414,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-          placeholder="Search food… (chicken, rice, avocado)"
+          placeholder={ui(lang,"FoodScanner.search_foods")}
           className="w-full pl-12 pr-24 py-4 glass rounded-2xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 transition-all"
         />
         <button onClick={handleSearch} disabled={loading || !query.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 bg-primary-500 rounded-xl text-white font-medium hover:bg-primary-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
@@ -422,8 +426,8 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
       {results.length > 0 && !selectedFood && (
         <div className="space-y-3 animate-slide-up">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">Found {results.length} result{results.length !== 1 ? "s" : ""}</h3>
-            <button onClick={() => setResults([])} className="text-xs text-gray-500 hover:text-white transition-colors">{lang === "fr" ? "Effacer" : "Clear"}</button>
+            <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">{ui(lang,"FoodScanner.results")} · {results.length}</h3>
+            <button onClick={() => setResults([])} className="text-xs text-gray-500 hover:text-white transition-colors">{ui(lang,"FoodScanner.clear")}</button>
           </div>
           {results.map((food, i) => (
             <button key={i} onClick={() => setSelectedFood(food)} className="w-full glass rounded-2xl p-4 hover:bg-white/5 transition-all text-left group card-hover" style={{ animationDelay: `${i * 50}ms` }}>
@@ -452,8 +456,8 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
       {results.length === 0 && !loading && query && !showCamera && (
         <div className="text-center py-12 glass rounded-2xl animate-fade-in">
           <span className="text-5xl block mb-4">🤔</span>
-          <p className="text-gray-300 font-medium">No results for &quot;{query}&quot;</p>
-          <p className="text-gray-500 text-sm mt-2">{lang === "fr" ? "Essaie : pomme, poulet, riz, saumon, pâtes, pizza…" : "Try: apple, chicken, rice, salmon, pasta, pizza…"}</p>
+          <p className="text-gray-300 font-medium">{ui(lang,"FoodScanner.no_results_for")} « {query} »</p>
+          <p className="text-gray-500 text-sm mt-2">{ui(lang,"FoodScanner.try_apple_chicken_rice_salmon_pasta")}</p>
         </div>
       )}
 
@@ -465,7 +469,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
               <div className="w-20 h-20 mx-auto rounded-full bg-primary-500/20 flex items-center justify-center mb-4">
                 <svg className="w-10 h-10 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
               </div>
-              <h3 className="text-2xl font-bold text-white">{lang === "fr" ? "Ajouté !" : "Added!"}</h3>
+              <h3 className="text-2xl font-bold text-white">{ui(lang,"FoodScanner.added")}</h3>
               <p className="text-gray-400 mt-2">{selectedFood.name} → {mealType}</p>
             </div>
           ) : (
@@ -483,9 +487,9 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
                 {[
                   { label: "Calories", value: Math.round(selectedFood.calories * servings), unit: "kcal", color: "from-primary-500 to-emerald-500" },
-                  { label: lang === "fr" ? "Protéines" : "Protein", value: Math.round(selectedFood.protein * servings), unit: "g", color: "from-blue-500 to-cyan-500" },
-                  { label: lang === "fr" ? "Glucides" : "Carbs", value: Math.round(selectedFood.carbs * servings), unit: "g", color: "from-amber-500 to-orange-500" },
-                  { label: lang === "fr" ? "Lipides" : "Fat", value: Math.round(selectedFood.fat * servings), unit: "g", color: "from-pink-500 to-rose-500" },
+                  { label: ui(lang,"FoodScanner.protein"), value: Math.round(selectedFood.protein * servings), unit: "g", color: "from-blue-500 to-cyan-500" },
+                  { label: ui(lang,"FoodScanner.carbs"), value: Math.round(selectedFood.carbs * servings), unit: "g", color: "from-amber-500 to-orange-500" },
+                  { label: ui(lang,"FoodScanner.fat"), value: Math.round(selectedFood.fat * servings), unit: "g", color: "from-pink-500 to-rose-500" },
                 ].map((s) => (
                   <div key={s.label} className="bg-white/5 rounded-2xl p-4 text-center">
                     <div className={`text-2xl font-bold bg-gradient-to-r ${s.color} bg-clip-text text-transparent`}>{s.value}<span className="text-sm font-normal text-gray-500">{s.unit}</span></div>
@@ -494,7 +498,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
                 ))}
               </div>
               <div className="flex items-center justify-between mb-6 p-4 bg-white/5 rounded-2xl">
-                <span className="text-gray-400">{lang === "fr" ? "Portions" : "Servings"}</span>
+                <span className="text-gray-400">{ui(lang,"FoodScanner.servings")}</span>
                 <div className="flex items-center gap-3">
                   <button onClick={() => setServings(Math.max(0.5, servings - 0.5))} className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xl transition-all">−</button>
                   <span className="w-12 text-center text-xl font-bold text-white">{servings}</span>
@@ -502,13 +506,13 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
                 </div>
               </div>
               <div className="mb-6">
-                <p className="text-sm text-gray-400 mb-3">{lang === "fr" ? "Ajouter au repas" : "Add to meal"}</p>
+                <p className="text-sm text-gray-400 mb-3">{ui(lang,"FoodScanner.add_to_meal")}</p>
                 <div className="grid grid-cols-4 gap-2">
                   {[
-                    { value: "breakfast", emoji: "🌅", label: "Breakfast" },
-                    { value: "lunch", emoji: "☀️", label: "Lunch" },
-                    { value: "dinner", emoji: "🌙", label: "Dinner" },
-                    { value: "snack", emoji: "🍪", label: "Snack" },
+                    { value: "breakfast", emoji: "🌅", label: ui(lang,"FoodScanner.breakfast") },
+                    { value: "lunch", emoji: "☀️", label: ui(lang,"FoodScanner.lunch") },
+                    { value: "dinner", emoji: "🌙", label: ui(lang,"FoodScanner.dinner") },
+                    { value: "snack", emoji: "🍪", label: ui(lang,"FoodScanner.snack") },
                   ].map((m) => (
                     <button key={m.value} onClick={() => setMealType(m.value)} className={`p-3 rounded-xl text-center transition-all ${mealType === m.value ? "bg-primary-500/20 border-2 border-primary-500/50" : "bg-white/5 border-2 border-transparent hover:bg-white/10"}`}>
                       <span className="text-2xl block mb-1">{m.emoji}</span>
@@ -517,7 +521,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
                   ))}
                 </div>
               </div>
-              <button onClick={handleAddToLog} className="w-full py-4 btn-primary rounded-2xl text-white font-semibold text-lg">{lang === "fr" ? "Ajouter au Journal" : "Add to Food Log"}</button>
+              <button onClick={handleAddToLog} className="w-full py-4 btn-primary rounded-2xl text-white font-semibold text-lg">{ui(lang,"FoodScanner.add_to_food_log")}</button>
             </>
           )}
         </div>
@@ -526,7 +530,7 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
       {/* ══════ POPULAR FOODS ══════ */}
       {!selectedFood && results.length === 0 && !showCamera && (
         <div className="glass rounded-2xl p-5">
-          <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">{lang === "fr" ? "Aliments Populaires" : "Popular Foods"}</h3>
+          <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">{ui(lang,"FoodScanner.popular_foods")}</h3>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {[
               { name: "Chicken", q: "chicken_breast", emoji: "🍗" },
@@ -542,9 +546,9 @@ export default function FoodScanner({ profile }: { profile: Profile }) {
               { name: "Pizza", q: "pizza", emoji: "🍕" },
               { name: "Salad", q: "salad", emoji: "🥗" },
             ].map((item, i) => (
-              <button key={item.q} onClick={() => { setQuery(item.q); fetch("/api/scan-food", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: item.q }) }).then((r) => r.json()).then((d) => setResults(d.results || [])); }} className="flex flex-col items-center gap-2 p-3 bg-white/5 hover:bg-white/10 rounded-xl transition-all group" style={{ animationDelay: `${i * 30}ms` }}>
+              <button key={item.q} onClick={() => { setQuery(item.q); fetch("/api/scan-food", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang,query: item.q }) }).then((r) => r.json()).then((d) => setResults(d.results || [])); }} className="flex flex-col items-center gap-2 p-3 bg-white/5 hover:bg-white/10 rounded-xl transition-all group" style={{ animationDelay: `${i * 30}ms` }}>
                 <span className="text-2xl group-hover:scale-110 transition-transform">{item.emoji}</span>
-                <span className="text-xs text-gray-400 group-hover:text-white transition-colors truncate w-full text-center">{item.name}</span>
+                <span className="text-xs text-gray-400 group-hover:text-white transition-colors truncate w-full text-center">{lang==="fr"?foodNames[item.q]??item.name:item.name}</span>
               </button>
             ))}
           </div>

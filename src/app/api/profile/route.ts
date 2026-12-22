@@ -1,7 +1,8 @@
+import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { userProfiles } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql, asc } from "drizzle-orm";
 import { calculateBMR, calculateTDEE, calculateDailyCalories } from "@/lib/nutrition";
 import { verifySessionToken, SESSION_COOKIE } from "@/lib/auth";
 
@@ -14,7 +15,12 @@ export async function GET(request: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 
   try {
-    const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId));
+    const [profile] = await db
+      .select()
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userId))
+      .orderBy(asc(userProfiles.id))
+      .limit(1);
     return NextResponse.json({ profile: profile || null });
   } catch (error) {
     console.error("Error fetching profile:", error);
@@ -34,18 +40,34 @@ export async function POST(request: NextRequest) {
     const tdee = calculateTDEE(bmr, activityLevel);
     const dailyCalories = calculateDailyCalories(tdee, goal);
 
-    const result = await db
-      .insert(userProfiles)
-      .values({
-        userId,
-        name, age, weight, height, gender, activityLevel, goal,
-        targetWeight: targetWeight || null,
-        avatar: avatar || null,
-        dailyCalorieTarget: dailyCalories,
-      })
-      .returning();
-
-    return NextResponse.json({ profile: result[0] });
+    const profile = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(74,${userId})`);
+      const [existing] = await tx
+        .select()
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, userId))
+        .orderBy(asc(userProfiles.id))
+        .limit(1);
+      if (existing) return existing;
+      const [created] = await tx
+        .insert(userProfiles)
+        .values({
+          userId,
+          name,
+          age,
+          weight,
+          height,
+          gender,
+          activityLevel,
+          goal,
+          targetWeight: targetWeight || null,
+          avatar: avatar || null,
+          dailyCalorieTarget: dailyCalories,
+        })
+        .returning();
+      return created;
+    });
+    return NextResponse.json({ profile });
   } catch (error) {
     console.error("Error creating profile:", error);
     return NextResponse.json({ error: "Failed to create profile" }, { status: 500 });
@@ -64,11 +86,17 @@ export async function PUT(request: NextRequest) {
     const tdee = calculateTDEE(bmr, activityLevel);
     const dailyCalories = calculateDailyCalories(tdee, goal);
 
-    // userId in the WHERE clause prevents editing someone else's profile
+    if (!id || !(await owner(request, id))) return forbidden();
     const result = await db
       .update(userProfiles)
       .set({
-        name, age, weight, height, gender, activityLevel, goal,
+        name,
+        age,
+        weight,
+        height,
+        gender,
+        activityLevel,
+        goal,
         targetWeight: targetWeight || null,
         avatar: avatar || null,
         dailyCalorieTarget: dailyCalories,

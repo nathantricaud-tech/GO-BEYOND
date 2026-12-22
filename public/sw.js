@@ -1,75 +1,84 @@
-const CACHE = "go-beyond-arcade-v5"; // bumping this forces old cached versions to be purged
-const CORE_ASSETS = ["/", "/manifest.json"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE_ASSETS)));
-  self.skipWaiting();
+const CACHE = "go-beyond-connected-v6";
+const CORE = ["/", "/manifest.json", "/manifest-en.json", "/icons/arcade-192.png", "/icons/arcade.svg"];
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE))));
+self.addEventListener("activate", (e) =>
+  e.waitUntil(
+    (async () => {
+      for (const key of await caches.keys())
+        if (key.startsWith("go-beyond-") && key !== CACHE) await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener("fetch", (e) => {
+  const r = e.request,
+    u = new URL(r.url);
+  if (
+    r.method !== "GET" ||
+    u.origin !== location.origin ||
+    u.pathname.startsWith("/api/") ||
+    r.headers.has("rsc")
+  )
+    return;
+  const nav = r.mode === "navigate" && u.pathname === "/";
+  const asset =
+    u.pathname.startsWith("/_next/static/") ||
+    CORE.slice(1).includes(u.pathname) ||
+    u.pathname === "/arcade-ridge.svg";
+  if (!asset && !nav) return;
+  e.respondWith(
+    (async () => {
+      const c = await caches.open(CACHE),
+        key = nav ? "/" : r;
+      const cached = await c.match(key);
+      if (!nav && cached && u.pathname.startsWith("/_next/static/")) return cached;
+      try {
+        const response = await fetch(r);
+        if (
+          response.ok &&
+          !response.redirected &&
+          !u.search &&
+          !response.headers.get("cache-control")?.includes("private")
+        )
+          await c.put(key, response.clone()).catch(() => {});
+        return response;
+      } catch {
+        return cached || Response.error();
+      }
+    })(),
+  );
 });
-
-self.addEventListener("activate", (event) => {
+self.addEventListener("push", (event) => {
+  const { id, body, type, period } = event.data.json();
+  const monthly = type === "gb-wrapped" && /^20\d\d-(0[1-9]|1[0-2])$/.test(period);
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    (async () => {
+      await self.registration.showNotification("GO BEYOND", {
+        body,
+        icon: "/icons/arcade-192.png",
+        tag: monthly ? "gb-wrapped-" + period : "gb-robot",
+        data: monthly ? { type, period } : { id, body },
+      });
+      for (const client of await self.clients.matchAll({ type: "window" })) {
+        if (client.visibilityState === "visible")
+          client.postMessage(monthly ? { type } : { type: "gb-reminder", body });
+      }
+    })(),
   );
 });
-
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  if (request.method !== "GET") return;
-
-  if (request.url.includes("/api/")) {
-    event.respondWith(fetch(request).catch(() => caches.match(request)));
-    return;
-  }
-
-  // Navigation requests (loading the app shell / HTML) are ALWAYS fetched
-  // fresh from the network first. This is what makes updates actually show
-  // up on the phone after a redeploy, instead of the old cached shell
-  // being served forever. Falls back to cache only if truly offline.
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((networkResponse) => {
-          caches.open(CACHE).then((c) => c.put(request, networkResponse.clone()));
-          return networkResponse;
-        })
-        .catch(() => caches.match(request))
-    );
-    return;
-  }
-
-  // Static assets (JS/CSS/images) can stay cache-first for speed — their
-  // filenames change on every build anyway, so there's no staleness risk.
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const fetchPromise = fetch(request)
-        .then((networkResponse) => {
-          caches.open(CACHE).then((c) => c.put(request, networkResponse.clone()));
-          return networkResponse;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const { id, body, type } = event.notification.data;
+  event.waitUntil(
+    (async () => {
+      const pages = await self.clients.matchAll({ type: "window" });
+      const page = pages.find((c) => new URL(c.url).pathname === "/");
+      if (page) {
+        await page.focus();
+        page.postMessage(type === "gb-wrapped" ? { type } : { type: "gb-reminder", body });
+        return;
+      }
+      await self.clients.openWindow(type === "gb-wrapped" ? "/" : "/?robot=" + id);
+    })(),
   );
-});
-
-self.addEventListener("push",event=>{
- const {id,body}=event.data.json();
- event.waitUntil((async()=>{
-   await self.registration.showNotification("GO BEYOND",{body,icon:"/icons/arcade-192.png",tag:"gb-robot",data:{id,body}});
-   for(const client of await self.clients.matchAll({type:"window"})){
-     if(client.visibilityState==="visible")client.postMessage({type:"gb-reminder",body});
-   }
- })());
-});
-self.addEventListener("notificationclick",event=>{
- event.notification.close();
- const {id,body}=event.notification.data;
- event.waitUntil((async()=>{
-   const pages=await self.clients.matchAll({type:"window"});
-   const page=pages.find(c=>new URL(c.url).pathname==="/");
-   if(page){await page.focus();page.postMessage({type:"gb-reminder",body});return;}
-   await self.clients.openWindow("/?robot="+id);
- })());
 });

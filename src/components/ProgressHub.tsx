@@ -3,6 +3,7 @@ import { Pixel } from "./Pixels";
 
 import { useState, useEffect } from "react";
 import WeightTracker from "@/components/WeightTracker";
+import {Collection} from "./connected/Memories";
 import { RankSection, GallerySection } from "@/components/RankGallery";
 import { useLang } from "@/lib/i18n";
 
@@ -50,7 +51,7 @@ export default function ProgressHub({ profile, onWeightLogged }: { profile: Prof
       <div key={subTab} className="tab-transition">
         {subTab === "weight" && <WeightTracker profile={profile} onWeightLogged={onWeightLogged} />}
         {subTab === "rank" && <RankSection profileId={profile.id} />}
-        {subTab === "gallery" && <GallerySection profileId={profile.id} />}
+        {subTab === "gallery" && <div className="gb-stack"><Collection/><GallerySection profileId={profile.id} /></div>}
       </div>
     </div>
   );

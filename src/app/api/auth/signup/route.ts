@@ -5,12 +5,19 @@ import { eq } from "drizzle-orm";
 import { hashPassword, createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
-  const { email, password } = await req.json();
+  const { email, password } = (await req.json().catch(() => ({}))) ?? {};
+  if (
+    typeof email !== "string" ||
+    email.length > 255 ||
+    typeof password !== "string" ||
+    password.length > 1024
+  )
+    return NextResponse.json({ error: "invalid" }, { status: 400 });
 
-  if (!email || !password || password.length < 6) {
+  if (!/^\S+@\S+\.\S+$/.test(email.trim()) || !password || password.length < 6) {
     return NextResponse.json(
       { error: "Email invalide ou mot de passe trop court (6 caractères min)." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -23,7 +30,9 @@ export async function POST(req: NextRequest) {
   const [user] = await db
     .insert(users)
     .values({ email: normalizedEmail, passwordHash: hashPassword(password) })
+    .onConflictDoNothing({ target: users.email })
     .returning();
+  if (!user) return NextResponse.json({ error: "exists" }, { status: 409 });
 
   const token = createSessionToken(user.id);
   const res = NextResponse.json({ userId: user.id });

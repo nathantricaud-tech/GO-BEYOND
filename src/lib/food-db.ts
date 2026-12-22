@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════════
-// FOOD DATABASE — ~500 foods with verified USDA-based nutrition data
+// FOOD DATABASE — Approximate values per serving
 // All values are per serving as indicated
-// Sources: USDA FoodData Central, verified nutrition labels
+// Selected servings checked against USDA SR Legacy, see tests/catalog.mjs.
 // ══════════════════════════════════════════════════════════════════
 
 export interface FoodItem {
@@ -21,9 +21,9 @@ import { extraFoods } from "./food-db-extra";
 const baseFoods: Record<string, FoodItem> = {
 
   // ─────────────────── FRUITS ───────────────────
-  apple: { name: "Apple", calories: 95, protein: 0.5, carbs: 25, fat: 0.3, fiber: 4.4, serving: "1 medium (182g)", category: "fruits", emoji: "🍎" },
+  apple: { name: "Apple", calories: 95, protein: 0.5, carbs: 25.1, fat: 0.3, fiber: 4.4, serving: "1 medium (182g)", category: "fruits", emoji: "🍎" },
   green_apple: { name: "Green Apple", calories: 97, protein: 0.5, carbs: 25.6, fat: 0.3, fiber: 4.4, serving: "1 medium (182g)", category: "fruits", emoji: "🍏" },
-  banana: { name: "Banana", calories: 105, protein: 1.3, carbs: 27, fat: 0.4, fiber: 3.1, serving: "1 medium (118g)", category: "fruits", emoji: "🍌" },
+  banana: { name: "Banana", calories: 105, protein: 1.3, carbs: 27.0, fat: 0.4, fiber: 3.1, serving: "1 medium (118g)", category: "fruits", emoji: "🍌" },
   orange: { name: "Orange", calories: 62, protein: 1.2, carbs: 15, fat: 0.2, fiber: 3.1, serving: "1 medium (131g)", category: "fruits", emoji: "🍊" },
   mandarin: { name: "Mandarin / Clementine", calories: 47, protein: 0.7, carbs: 12, fat: 0.2, fiber: 1.8, serving: "1 medium (74g)", category: "fruits", emoji: "🍊" },
   grapefruit: { name: "Grapefruit", calories: 52, protein: 1, carbs: 13, fat: 0.2, fiber: 2, serving: "1/2 fruit (123g)", category: "fruits", emoji: "🍊" },
@@ -51,7 +51,7 @@ const baseFoods: Record<string, FoodItem> = {
   fig: { name: "Fig (fresh)", calories: 37, protein: 0.4, carbs: 10, fat: 0.2, fiber: 1.4, serving: "1 medium (50g)", category: "fruits", emoji: "🍇" },
   dried_fig: { name: "Dried Figs", calories: 186, protein: 2.5, carbs: 48, fat: 0.9, fiber: 7.3, serving: "1/4 cup (40g)", category: "fruits", emoji: "🍇" },
   dates: { name: "Dates (Medjool)", calories: 66, protein: 0.4, carbs: 18, fat: 0, fiber: 1.6, serving: "1 date (24g)", category: "fruits", emoji: "🍇" },
-  avocado: { name: "Avocado", calories: 240, protein: 3, carbs: 12, fat: 22, fiber: 10, serving: "1 medium (150g)", category: "fruits", emoji: "🥑" },
+  avocado: { name: "Avocado", calories: 240, protein: 3.0, carbs: 12.8, fat: 22.0, fiber: 10, serving: "1 medium (150g)", category: "fruits", emoji: "🥑" },
   coconut: { name: "Coconut (shredded)", calories: 283, protein: 2.7, carbs: 12, fat: 27, fiber: 7.2, serving: "1 cup (80g)", category: "fruits", emoji: "🥥" },
   lychee: { name: "Lychee", calories: 63, protein: 0.8, carbs: 16, fat: 0.4, fiber: 1.3, serving: "1 cup (95g)", category: "fruits", emoji: "🍈" },
   papaya: { name: "Papaya", calories: 62, protein: 0.7, carbs: 16, fat: 0.4, fiber: 2.5, serving: "1 cup (145g)", category: "fruits", emoji: "🍈" },
@@ -62,7 +62,7 @@ const baseFoods: Record<string, FoodItem> = {
   raisins: { name: "Raisins", calories: 129, protein: 1.4, carbs: 34, fat: 0.2, fiber: 1.6, serving: "1/4 cup (40g)", category: "fruits", emoji: "🍇" },
 
   // ─────────────────── VEGETABLES ───────────────────
-  broccoli: { name: "Broccoli", calories: 55, protein: 3.7, carbs: 11, fat: 0.6, fiber: 5.1, serving: "1 cup (156g)", category: "vegetables", emoji: "🥦" },
+  broccoli: { name: "Broccoli", calories: 55, protein: 3.7, carbs: 11.2, fat: 0.6, fiber: 5.1, serving: "1 cup (156g)", category: "vegetables", emoji: "🥦" },
   cauliflower: { name: "Cauliflower", calories: 25, protein: 2, carbs: 5, fat: 0.1, fiber: 2, serving: "1 cup (100g)", category: "vegetables", emoji: "🥦" },
   carrot: { name: "Carrot", calories: 25, protein: 0.6, carbs: 6, fat: 0.1, fiber: 1.7, serving: "1 medium (61g)", category: "vegetables", emoji: "🥕" },
   spinach: { name: "Spinach (raw)", calories: 7, protein: 0.9, carbs: 1.1, fat: 0.1, fiber: 0.7, serving: "1 cup (30g)", category: "vegetables", emoji: "🥬" },
@@ -114,7 +114,7 @@ const baseFoods: Record<string, FoodItem> = {
   seaweed: { name: "Nori Seaweed", calories: 5, protein: 0.5, carbs: 1, fat: 0, fiber: 0.3, serving: "1 sheet (2.5g)", category: "vegetables", emoji: "🥬" },
 
   // ─────────────────── PROTEINS — POULTRY ───────────────────
-  chicken_breast: { name: "Chicken Breast (skinless)", calories: 165, protein: 31, carbs: 0, fat: 3.6, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🍗" },
+  chicken_breast: { name: "Chicken Breast (skinless)", calories: 165, protein: 31.0, carbs: 0.0, fat: 3.6, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🍗" },
   chicken_thigh: { name: "Chicken Thigh (skin-on)", calories: 209, protein: 26, carbs: 0, fat: 10.9, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🍗" },
   chicken_wing: { name: "Chicken Wings", calories: 203, protein: 30, carbs: 0, fat: 8.1, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🍗" },
   chicken_drumstick: { name: "Chicken Drumstick", calories: 172, protein: 28, carbs: 0, fat: 5.7, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🍗" },
@@ -155,11 +155,11 @@ const baseFoods: Record<string, FoodItem> = {
   bison: { name: "Bison / Buffalo", calories: 143, protein: 28, carbs: 0, fat: 2.4, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🍖" },
 
   // ─────────────────── PROTEINS — SEAFOOD ───────────────────
-  salmon: { name: "Salmon (Atlantic)", calories: 208, protein: 20, carbs: 0, fat: 13, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
+  salmon: { name: "Salmon (Atlantic)", calories: 206, protein: 22.1, carbs: 0.0, fat: 12.4, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
   smoked_salmon: { name: "Smoked Salmon", calories: 117, protein: 18, carbs: 0, fat: 4.3, fiber: 0, serving: "100g", category: "protein", emoji: "🐟" },
-  tuna: { name: "Tuna (canned, in water)", calories: 116, protein: 26, carbs: 0, fat: 0.8, fiber: 0, serving: "1 can drained (100g)", category: "protein", emoji: "🐟" },
+  tuna: { name: "Tuna (canned, in water)", calories: 86, protein: 19.4, carbs: 0.0, fat: 1.0, fiber: 0, serving: "1 can drained (100g)", category: "protein", emoji: "🐟" },
   tuna_steak: { name: "Tuna Steak", calories: 132, protein: 29, carbs: 0, fat: 1, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
-  cod: { name: "Cod", calories: 82, protein: 18, carbs: 0, fat: 0.7, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
+  cod: { name: "Cod", calories: 105, protein: 22.8, carbs: 0.0, fat: 0.9, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
   tilapia: { name: "Tilapia", calories: 128, protein: 26, carbs: 0, fat: 2.7, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
   halibut: { name: "Halibut", calories: 111, protein: 23, carbs: 0, fat: 1.6, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
   trout: { name: "Rainbow Trout", calories: 190, protein: 27, carbs: 0, fat: 8.5, fiber: 0, serving: "100g cooked", category: "protein", emoji: "🐟" },
@@ -176,7 +176,7 @@ const baseFoods: Record<string, FoodItem> = {
   surimi: { name: "Crab Stick / Surimi", calories: 95, protein: 7, carbs: 15, fat: 0.4, fiber: 0, serving: "100g", category: "protein", emoji: "🦀" },
 
   // ─────────────────── PROTEINS — EGGS ───────────────────
-  egg: { name: "Whole Egg", calories: 78, protein: 6, carbs: 0.6, fat: 5, fiber: 0, serving: "1 large (50g)", category: "protein", emoji: "🥚" },
+  egg: { name: "Whole Egg", calories: 78, protein: 6.3, carbs: 0.6, fat: 5.3, fiber: 0, serving: "1 large (50g)", category: "protein", emoji: "🥚" },
   egg_white: { name: "Egg White", calories: 17, protein: 3.6, carbs: 0.2, fat: 0.1, fiber: 0, serving: "1 large", category: "protein", emoji: "🥚" },
   egg_yolk: { name: "Egg Yolk", calories: 55, protein: 2.7, carbs: 0.6, fat: 4.5, fiber: 0, serving: "1 large", category: "protein", emoji: "🥚" },
   boiled_egg: { name: "Hard-Boiled Egg", calories: 78, protein: 6.3, carbs: 0.6, fat: 5.3, fiber: 0, serving: "1 large (50g)", category: "protein", emoji: "🥚" },
@@ -186,7 +186,7 @@ const baseFoods: Record<string, FoodItem> = {
   quail_egg: { name: "Quail Egg", calories: 14, protein: 1, carbs: 0, fat: 1, fiber: 0, serving: "1 egg (9g)", category: "protein", emoji: "🥚" },
 
   // ─────────────────── PROTEINS — PLANT-BASED ───────────────────
-  tofu: { name: "Tofu (firm)", calories: 144, protein: 17, carbs: 3.5, fat: 8.7, fiber: 2.3, serving: "1/2 block (126g)", category: "protein", emoji: "🧈" },
+  tofu: { name: "Tofu (firm)", calories: 181, protein: 21.8, carbs: 3.5, fat: 11.0, fiber: 2.3, serving: "1/2 block (126g)", category: "protein", emoji: "🧈" },
   silken_tofu: { name: "Tofu (silken)", calories: 55, protein: 5, carbs: 2.2, fat: 2.7, fiber: 0, serving: "100g", category: "protein", emoji: "🧈" },
   tempeh: { name: "Tempeh", calories: 193, protein: 19, carbs: 9.4, fat: 11, fiber: 0, serving: "100g", category: "protein", emoji: "🧈" },
   seitan: { name: "Seitan", calories: 126, protein: 21, carbs: 5, fat: 1.9, fiber: 0.6, serving: "100g", category: "protein", emoji: "🧈" },
@@ -195,12 +195,12 @@ const baseFoods: Record<string, FoodItem> = {
   protein_powder_plant: { name: "Plant Protein Powder", calories: 110, protein: 21, carbs: 5, fat: 1.5, fiber: 2, serving: "1 scoop (33g)", category: "protein", emoji: "🥤" },
 
   // ─────────────────── GRAINS & CARBS ───────────────────
-  rice: { name: "White Rice", calories: 206, protein: 4.3, carbs: 45, fat: 0.4, fiber: 0.6, serving: "1 cup cooked (158g)", category: "grains", emoji: "🍚" },
-  brown_rice: { name: "Brown Rice", calories: 216, protein: 5, carbs: 45, fat: 1.8, fiber: 3.5, serving: "1 cup cooked (195g)", category: "grains", emoji: "🍚" },
+  rice: { name: "White Rice", calories: 205, protein: 4.3, carbs: 44.5, fat: 0.4, fiber: 0.6, serving: "1 cup cooked (158g)", category: "grains", emoji: "🍚" },
+  brown_rice: { name: "Brown Rice", calories: 240, protein: 5.3, carbs: 49.9, fat: 1.9, fiber: 3.5, serving: "1 cup cooked (195g)", category: "grains", emoji: "🍚" },
   basmati_rice: { name: "Basmati Rice", calories: 210, protein: 4.4, carbs: 46, fat: 0.5, fiber: 0.7, serving: "1 cup cooked (163g)", category: "grains", emoji: "🍚" },
   wild_rice: { name: "Wild Rice", calories: 166, protein: 6.5, carbs: 35, fat: 0.6, fiber: 3, serving: "1 cup cooked (164g)", category: "grains", emoji: "🍚" },
   sushi_rice: { name: "Sushi Rice (seasoned)", calories: 240, protein: 4, carbs: 53, fat: 0.4, fiber: 0.5, serving: "1 cup (186g)", category: "grains", emoji: "🍚" },
-  quinoa: { name: "Quinoa", calories: 222, protein: 8, carbs: 39, fat: 3.6, fiber: 5.2, serving: "1 cup cooked (185g)", category: "grains", emoji: "🌾" },
+  quinoa: { name: "Quinoa", calories: 222, protein: 8.1, carbs: 39.4, fat: 3.6, fiber: 5.2, serving: "1 cup cooked (185g)", category: "grains", emoji: "🌾" },
   oatmeal: { name: "Oatmeal (cooked)", calories: 154, protein: 5, carbs: 27, fat: 2.6, fiber: 4, serving: "1 cup (234g)", category: "grains", emoji: "🥣" },
   overnight_oats: { name: "Overnight Oats", calories: 210, protein: 7, carbs: 35, fat: 5, fiber: 4.5, serving: "1 cup", category: "grains", emoji: "🥣" },
   granola: { name: "Granola", calories: 212, protein: 5, carbs: 34, fat: 7, fiber: 3, serving: "1/2 cup (55g)", category: "grains", emoji: "🥣" },
@@ -239,7 +239,7 @@ const baseFoods: Record<string, FoodItem> = {
   // ─────────────────── DAIRY ───────────────────
   milk: { name: "Whole Milk", calories: 149, protein: 8, carbs: 12, fat: 8, fiber: 0, serving: "1 cup (244ml)", category: "dairy", emoji: "🥛" },
   milk_2: { name: "2% Milk", calories: 122, protein: 8, carbs: 12, fat: 4.8, fiber: 0, serving: "1 cup (244ml)", category: "dairy", emoji: "🥛" },
-  skim_milk: { name: "Skim Milk", calories: 83, protein: 8.3, carbs: 12, fat: 0.2, fiber: 0, serving: "1 cup (245ml)", category: "dairy", emoji: "🥛" },
+  skim_milk: { name: "Skim Milk", calories: 83, protein: 8.3, carbs: 12.2, fat: 0.2, fiber: 0, serving: "1 cup (245ml)", category: "dairy", emoji: "🥛" },
   almond_milk: { name: "Almond Milk (unsweetened)", calories: 30, protein: 1, carbs: 1, fat: 2.5, fiber: 0.5, serving: "1 cup (240ml)", category: "dairy", emoji: "🥛" },
   oat_milk: { name: "Oat Milk", calories: 120, protein: 3, carbs: 16, fat: 5, fiber: 2, serving: "1 cup (240ml)", category: "dairy", emoji: "🥛" },
   soy_milk: { name: "Soy Milk", calories: 80, protein: 7, carbs: 4, fat: 4, fiber: 1, serving: "1 cup (240ml)", category: "dairy", emoji: "🥛" },
@@ -247,7 +247,7 @@ const baseFoods: Record<string, FoodItem> = {
   coconut_milk_can: { name: "Coconut Milk (canned)", calories: 445, protein: 4.6, carbs: 6, fat: 48, fiber: 0, serving: "1 cup (240ml)", category: "dairy", emoji: "🥥" },
   heavy_cream: { name: "Heavy Cream", calories: 51, protein: 0.4, carbs: 0.4, fat: 5.4, fiber: 0, serving: "1 tbsp (15ml)", category: "dairy", emoji: "🥛" },
   whipped_cream: { name: "Whipped Cream", calories: 15, protein: 0.2, carbs: 0.6, fat: 1.3, fiber: 0, serving: "1 tbsp (4g)", category: "dairy", emoji: "🥛" },
-  greek_yogurt: { name: "Greek Yogurt (plain, 0%)", calories: 100, protein: 17, carbs: 6, fat: 0.7, fiber: 0, serving: "170g container", category: "dairy", emoji: "🥛" },
+  greek_yogurt: { name: "Greek Yogurt (plain, 0%)", calories: 100, protein: 17.3, carbs: 6.1, fat: 0.7, fiber: 0, serving: "170g container", category: "dairy", emoji: "🥛" },
   yogurt: { name: "Plain Yogurt", calories: 149, protein: 8.5, carbs: 11, fat: 8, fiber: 0, serving: "1 cup (245g)", category: "dairy", emoji: "🥛" },
   yogurt_fruit: { name: "Fruit Yogurt", calories: 170, protein: 5, carbs: 33, fat: 1.5, fiber: 0, serving: "170g container", category: "dairy", emoji: "🥛" },
   skyr: { name: "Skyr (Icelandic)", calories: 110, protein: 19, carbs: 7, fat: 0.5, fiber: 0, serving: "170g", category: "dairy", emoji: "🥛" },
@@ -273,7 +273,7 @@ const baseFoods: Record<string, FoodItem> = {
   frozen_yogurt: { name: "Frozen Yogurt", calories: 114, protein: 3, carbs: 22, fat: 1.5, fiber: 0, serving: "1/2 cup (72g)", category: "dairy", emoji: "🍨" },
 
   // ─────────────────── NUTS & SEEDS ───────────────────
-  almonds: { name: "Almonds", calories: 164, protein: 6, carbs: 6, fat: 14, fiber: 3.5, serving: "1 oz (28g, ~23 nuts)", category: "nuts", emoji: "🥜" },
+  almonds: { name: "Almonds", calories: 162, protein: 5.9, carbs: 6.0, fat: 14.0, fiber: 3.5, serving: "1 oz (28g, ~23 nuts)", category: "nuts", emoji: "🥜" },
   walnuts: { name: "Walnuts", calories: 185, protein: 4.3, carbs: 3.9, fat: 18.5, fiber: 1.9, serving: "1 oz (28g)", category: "nuts", emoji: "🥜" },
   cashews: { name: "Cashews", calories: 157, protein: 5.2, carbs: 8.6, fat: 12.4, fiber: 0.9, serving: "1 oz (28g)", category: "nuts", emoji: "🥜" },
   pecans: { name: "Pecans", calories: 196, protein: 2.6, carbs: 3.9, fat: 20, fiber: 2.7, serving: "1 oz (28g)", category: "nuts", emoji: "🥜" },
@@ -282,7 +282,7 @@ const baseFoods: Record<string, FoodItem> = {
   brazil_nuts: { name: "Brazil Nuts", calories: 187, protein: 4, carbs: 3.3, fat: 19, fiber: 2.1, serving: "1 oz (28g)", category: "nuts", emoji: "🥜" },
   hazelnuts: { name: "Hazelnuts", calories: 178, protein: 4.2, carbs: 4.7, fat: 17, fiber: 2.7, serving: "1 oz (28g)", category: "nuts", emoji: "🥜" },
   peanuts: { name: "Peanuts (roasted)", calories: 161, protein: 7.3, carbs: 4.6, fat: 14, fiber: 2.4, serving: "1 oz (28g)", category: "nuts", emoji: "🥜" },
-  peanut_butter: { name: "Peanut Butter", calories: 188, protein: 7, carbs: 6, fat: 16, fiber: 2, serving: "2 tbsp (32g)", category: "nuts", emoji: "🥜" },
+  peanut_butter: { name: "Peanut Butter", calories: 191, protein: 7.1, carbs: 7.1, fat: 16.4, fiber: 2, serving: "2 tbsp (32g)", category: "nuts", emoji: "🥜" },
   almond_butter: { name: "Almond Butter", calories: 196, protein: 6.8, carbs: 6, fat: 18, fiber: 3.3, serving: "2 tbsp (32g)", category: "nuts", emoji: "🥜" },
   tahini: { name: "Tahini (sesame paste)", calories: 89, protein: 2.6, carbs: 3.2, fat: 8, fiber: 0.7, serving: "1 tbsp (15g)", category: "nuts", emoji: "🥜" },
   chia_seeds: { name: "Chia Seeds", calories: 138, protein: 4.7, carbs: 12, fat: 8.7, fiber: 9.8, serving: "1 oz (28g)", category: "nuts", emoji: "🌱" },
@@ -301,7 +301,7 @@ const baseFoods: Record<string, FoodItem> = {
   white_beans: { name: "White / Cannellini Beans", calories: 225, protein: 16, carbs: 40, fat: 0.6, fiber: 11, serving: "1 cup (179g)", category: "legumes", emoji: "🫘" },
   navy_beans: { name: "Navy Beans", calories: 255, protein: 15, carbs: 47, fat: 1, fiber: 19, serving: "1 cup (182g)", category: "legumes", emoji: "🫘" },
   chickpeas: { name: "Chickpeas / Garbanzo", calories: 269, protein: 14.5, carbs: 45, fat: 4.2, fiber: 12.5, serving: "1 cup (164g)", category: "legumes", emoji: "🫘" },
-  lentils: { name: "Lentils (cooked)", calories: 230, protein: 18, carbs: 40, fat: 0.8, fiber: 16, serving: "1 cup (198g)", category: "legumes", emoji: "🫘" },
+  lentils: { name: "Lentils (cooked)", calories: 230, protein: 17.9, carbs: 39.9, fat: 0.8, fiber: 16, serving: "1 cup (198g)", category: "legumes", emoji: "🫘" },
   red_lentils: { name: "Red Lentils (cooked)", calories: 230, protein: 18, carbs: 40, fat: 0.8, fiber: 16, serving: "1 cup (198g)", category: "legumes", emoji: "🫘" },
   split_peas: { name: "Split Peas (cooked)", calories: 231, protein: 16, carbs: 41, fat: 0.8, fiber: 16, serving: "1 cup (196g)", category: "legumes", emoji: "🫛" },
   hummus: { name: "Hummus", calories: 166, protein: 8, carbs: 14, fat: 10, fiber: 6, serving: "1/3 cup (80g)", category: "legumes", emoji: "🫘" },
@@ -419,7 +419,7 @@ const baseFoods: Record<string, FoodItem> = {
   protein_shake: { name: "Protein Shake (whey + milk)", calories: 250, protein: 30, carbs: 20, fat: 5, fiber: 1, serving: "1 shake (350ml)", category: "beverages", emoji: "🥤" },
 
   // ─────────────────── OILS & CONDIMENTS ───────────────────
-  olive_oil: { name: "Olive Oil", calories: 119, protein: 0, carbs: 0, fat: 14, fiber: 0, serving: "1 tbsp (14g)", category: "oils", emoji: "🫒" },
+  olive_oil: { name: "Olive Oil", calories: 124, protein: 0.0, carbs: 0.0, fat: 14.0, fiber: 0, serving: "1 tbsp (14g)", category: "oils", emoji: "🫒" },
   coconut_oil: { name: "Coconut Oil", calories: 121, protein: 0, carbs: 0, fat: 13.5, fiber: 0, serving: "1 tbsp (14g)", category: "oils", emoji: "🥥" },
   vegetable_oil: { name: "Vegetable / Canola Oil", calories: 120, protein: 0, carbs: 0, fat: 14, fiber: 0, serving: "1 tbsp (14g)", category: "oils", emoji: "🫒" },
   sesame_oil: { name: "Sesame Oil", calories: 120, protein: 0, carbs: 0, fat: 14, fiber: 0, serving: "1 tbsp (14g)", category: "oils", emoji: "🫒" },
@@ -432,7 +432,7 @@ const baseFoods: Record<string, FoodItem> = {
   dijon_mustard: { name: "Dijon Mustard", calories: 5, protein: 0.3, carbs: 0.5, fat: 0.3, fiber: 0, serving: "1 tsp (5g)", category: "condiments", emoji: "🟡" },
   mayonnaise: { name: "Mayonnaise", calories: 94, protein: 0.1, carbs: 0.1, fat: 10, fiber: 0, serving: "1 tbsp (14g)", category: "condiments", emoji: "🥚" },
   light_mayo: { name: "Light Mayonnaise", calories: 35, protein: 0, carbs: 1, fat: 3.5, fiber: 0, serving: "1 tbsp (15g)", category: "condiments", emoji: "🥚" },
-  soy_sauce: { name: "Soy Sauce", calories: 9, protein: 1.3, carbs: 0.8, fat: 0, fiber: 0.1, serving: "1 tbsp (16g)", category: "condiments", emoji: "🫗" },
+  soy_sauce: { name: "Soy Sauce", calories: 9, protein: 1.4, carbs: 0.9, fat: 0.0, fiber: 0.1, serving: "1 tbsp (16g)", category: "condiments", emoji: "🫗" },
   hot_sauce: { name: "Hot Sauce (Tabasco)", calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, serving: "1 tsp (5ml)", category: "condiments", emoji: "🌶️" },
   sriracha: { name: "Sriracha", calories: 5, protein: 0, carbs: 1, fat: 0, fiber: 0, serving: "1 tsp (5g)", category: "condiments", emoji: "🌶️" },
   bbq_sauce: { name: "BBQ Sauce", calories: 29, protein: 0, carbs: 7, fat: 0, fiber: 0, serving: "1 tbsp (17g)", category: "condiments", emoji: "🍖" },
