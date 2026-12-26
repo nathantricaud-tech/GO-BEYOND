@@ -102,6 +102,13 @@ test("all activity IDs, Compendium codes, program days, sets and time intervals"
         if (/sec|min/.test(step.reps) || ex.id === "b4") assert.equal(d.mode, "time");
         const result = estimateDefaultSession(prescribed);
         assert(result.durationMin > 0 && result.caloriesBurned >= 0);
+        // Program defaults can change reps and sets, but both interfaces must
+        // interpret a per-side exercise and a total rep count in the same way.
+        const recorded =
+          d.mode === "time"
+            ? estimateFromDuration(ex, d.defaultDurationMin)
+            : estimateFromReps(ex, d.defaultSets, d.defaultRepsPerSet);
+        assert.deepEqual(result, recorded, step.exerciseId);
       }
   }
   assert.equal(count, 197);

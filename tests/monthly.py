@@ -1,6 +1,6 @@
 """Monthly launch and cross-device read state on a disposable loopback installation."""
 
-import os, uuid
+import os, uuid, subprocess
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -86,14 +86,9 @@ with sync_playwright() as pw:
             assert p.evaluate("Notification.permission") == "granted"
             opts.get_by_role("button", name="Activer", exact=True).click()
             opts.get_by_role("button", name="Désactiver", exact=True).wait_for()
-        api(
-            "workout-log",
-            profileId=uid,
-            category="strength",
-            exerciseName="Pompes",
-            caloriesBurned=12,
-            duration=3,
-            logDate=str(previous),
+        subprocess.run(
+            ["node", "tests/fixtures/workouts.mjs", str(uid), "Pompes", "12", str(previous)],
+            check=True,
         )
         if lang == "en":
             p.clock.set_fixed_time(first + timedelta(days=2))

@@ -2,6 +2,18 @@
 
 Go further. Together.
 
+## 3.2.1 · Français
+
+- Depuis chaque fiche, on peut démarrer ou reprendre une séance sans perdre sa saisie. Seule la quête du jour peut être validée à part. Elle conserve ses points et ses kcal estimées sans créer de séance ni colorer le calendrier en rouge.
+- L’accueil additionne les chronos des séances avec exercice à la seconde, pauses déduites. Les séances terminées sont rattachées à leur date de fin en UTC. Les anciens journaux sont conservés.
+- Le total quotidien reprend toutes les estimations enregistrées, même au-delà de 50 exercices. Les souvenirs indiquent aussi les kcal de chaque séance. Aucune modification du schéma de données.
+
+## 3.2.1 · English
+
+- Start or resume a session on the exercise screen without losing your input. Only the daily quest can be completed separately. It keeps its points and estimated energy without creating a session or marking the calendar red.
+- Home adds the timers of sessions with exercises to the second, excluding pauses. Completed sessions use their UTC end date. Historical logs are preserved.
+- Daily energy totals include all recorded estimates, even beyond 50 entries. Memories also shows the estimate for each session. No database schema changes.
+
 ## 3.2 · Français
 
 - Le calendrier revient en tête d’accueil. Le RoboLab réunit l’atelier, les groupes privés et les souvenirs. Six robots, quatre stades et des objets déblocables accompagnent les rangs existants.
@@ -22,4 +34,4 @@ Go further. Together.
 
 Run `npm ci`, `npm run typecheck -- --incremental false`, `npm run lint` and `npm run build` with a configured database and session secret. Keep credentials outside version control. The Vercel release build applies the two additive SQL files in one transaction on the intended project. In case of failure the build stops. Roll back by restoring the previous ready deployment in Vercel. Keep the new tables for a later upgrade.
 
-Run integration tests only on a dedicated, disposable loopback database. See `tests/database.mjs`, `tests/connected.mjs`, `tests/monthly.mjs`, `tests/monthly.py` and `tests/mobile.py`.
+Run integration tests only on a dedicated, disposable loopback database. See `tests/database.mjs`, `tests/connected.mjs`, `tests/monthly.mjs`, `tests/monthly.py`, `tests/session.py` and `tests/mobile.py`.

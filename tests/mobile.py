@@ -1,6 +1,7 @@
 """Playwright + Chromium. Run against a disposable local Go Beyond only."""
 
 import os
+import subprocess
 import uuid
 import re
 from pathlib import Path
@@ -334,17 +335,11 @@ with sync_playwright() as pw:
     c.set_offline(False)
     p.locator(".gb-action").first.click()
     p.locator(".gb-home-bot").wait_for()
-    for day in range(1, 7):
-        assert c.request.post(
-            "/api/workout-log",
-            data=dict(
-                profileId=account,
-                category="strength",
-                exerciseName="Fixture",
-                duration=1,
-                logDate=f"2024-07-{day:02d}",
-            ),
-        ).ok
+    subprocess.run(
+        ["node", "tests/fixtures/workouts.mjs", str(account), "Fixture", "0",
+         *[f"2024-07-{day:02d}" for day in range(1, 7)]],
+        check=True,
+    )
     p.reload()
     p.locator("dialog.gb-movie").wait_for()
     shot("cinema")
@@ -359,16 +354,12 @@ with sync_playwright() as pw:
     press("Rank")
     p.get_by_text("Daily Quest", exact=False).first.wait_for()
     if button("Mark as done").count():
-        assert button("Mark as done").first.is_disabled()
-        press("Training")
-        press("Resume")
-        press("Progress")
-        press("Rank")
         press("Mark as done")
         p.get_by_text("✓ Quest done today", exact=True).wait_for()
-        press("Training")
-        p.get_by_text("Exercises logged · 1", exact=True).wait_for()
-        press("Finish")
+    press("Training")
+    p.get_by_text("Exercises logged · 0", exact=True).wait_for()
+    press("Finish")
+    p.get_by_text("Session saved", exact=True).wait_for()
     press("Nutrition")
     press("Recipes")
     p.locator("canvas[data-pose=cook]").first.wait_for()

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { legacyLog, testQuery } from "./fixtures/workouts.mjs";
 
 const base = new URL(process.env.GB_TEST_URL || "http://127.0.0.1:3200");
 assert(
@@ -64,18 +65,7 @@ async function account(avatar) {
 test("ownership, migration and preservation of historical data", async () => {
   const a = await account("sylve"),
     b = await account("ombre");
-  for (let i = 1; i <= 16; i++)
-    await call(
-      "workout-log",
-      {
-        profileId: a.id,
-        category: "strength",
-        exerciseName: "Fixture",
-        duration: 1,
-        logDate: "2024-05-" + String(i).padStart(2, "0"),
-      },
-      a.cookie,
-    );
+  for (let i = 1; i <= 16; i++) await legacyLog(a.id, "2024-05-" + String(i).padStart(2, "0"));
   const rank = () => call("rank?profileId=" + a.id, null, a.cookie).then((r) => r.json());
   const before = await rank();
   assert.equal(before.points, 160);
@@ -127,7 +117,7 @@ test("session transitions, idempotency, games, monthly and yearly Wrapped, pictu
     sessionId = session.id;
   await run("pause", { sessionId });
   assert((await run("sync")).session.paused);
-  const exercise = { exercise: "c1", duration: 1, calories: 1, reps: "2", sets: 1, lang: "fr", sessionId };
+  const exercise = { exercise: "c1", mode: "reps", calories: 1, reps: "20", sets: 1, lang: "fr", sessionId };
   await run("log", exercise, 409);
   await run("resume", { sessionId });
   const requestId = randomUUID();
@@ -292,15 +282,7 @@ test("French and English search and daily quest bonus", async () => {
   }
   const rank = () => call("rank?profileId=" + a.id, null, a.cookie).then((r) => r.json());
   const { todaysQuest } = await rank();
-  await a.connected("log", {
-    sessionId: null,
-    exercise: todaysQuest.id,
-    lang: "fr",
-    calories: 1,
-    duration: 1,
-    reps: "1",
-    sets: 1,
-  });
+  await a.connected("quest", { exercise: todaysQuest.id, lang: "fr" });
   assert.equal((await rank()).points, 13);
   assert.equal((await rank()).questDoneToday, true);
 });
@@ -412,19 +394,7 @@ test("Wrapped uses real dates, ignores empty sessions, merges translated exercis
   await run("finish", { sessionId: session.id });
   const period = new Date().toISOString().slice(0, 7);
   assert.equal((await run("wrapped", { period })).sessions, 0);
-  const log = (exerciseName, day, kcal = 10) =>
-    call(
-      "workout-log",
-      {
-        profileId: a.id,
-        category: "strength",
-        exerciseName,
-        duration: 2,
-        caloriesBurned: kcal,
-        logDate: "2024-02-" + day,
-      },
-      a.cookie,
-    );
+  const log = (exerciseName, day, kcal = 10) => legacyLog(a.id, "2024-02-" + day, exerciseName, kcal);
   await log("Push-Ups", "01");
   await log("Pompes", "01");
   await log("Bench Press", "02");
@@ -525,19 +495,7 @@ test("monthly Wrapped is activity-gated, private and shown only once across devi
     ).json();
   await a.connected("sync");
   assert.equal(await monthly(a), null);
-  const log = async (logDate) =>
-    call(
-      "workout-log",
-      {
-        profileId: a.id,
-        category: "strength",
-        exerciseName: "Pompes",
-        duration: 2,
-        caloriesBurned: 9,
-        logDate,
-      },
-      a.cookie,
-    );
+  const log = (logDate) => legacyLog(a.id, logDate, "Pompes", 9);
   await log(now.toISOString().slice(0, 10));
   assert.equal(await monthly(a), null);
   await log(period + "-14");
@@ -559,4 +517,162 @@ test("monthly Wrapped is activity-gated, private and shown only once across devi
   assert.deepEqual(await a.connected("memories"), []);
   assert.deepEqual(view.recap, await a.connected("wrapped", { period }));
   await call("cron/robot", null, a.cookie, 401);
+});
+
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const todayLog = async (a, date = utcDay()) =>
+  (await call("workout-log?profileId=" + a.id + "&date=" + date, null, a.cookie)).json();
+const dayColor = async (a, date = utcDay()) => {
+  const res = await call(
+    "activity-calendar?profileId=" + a.id + "&month=" + date.slice(0, 7),
+    null,
+    a.cookie,
+  );
+  return (await res.json()).days[date];
+};
+
+test("a daily quest alone never starts a session or colors the workout calendar", async () => {
+  const a = await account("titan");
+  const run = a.connected;
+  await run("sync");
+  const rank = async () => (await call("rank?profileId=" + a.id, null, a.cookie)).json();
+  const exercise = (await rank()).todaysQuest.id;
+  const entry = { sessionId: null, exercise, mode: "reps", sets: 1, reps: "1", duration: 1234 };
+  await run("log", entry, 409);
+  await run("log", { ...entry, exercise: "ca2", mode: "time", sets: null, quest: true }, 409);
+  await run("quest", { exercise: "not-today" }, 409);
+  await call(
+    "workout-log",
+    {
+      profileId: a.id,
+      category: "cardio",
+      exerciseName: "test",
+      duration: 9,
+      logDate: utcDay(),
+    },
+    a.cookie,
+    405,
+  );
+  assert.equal((await todayLog(a)).logs.length, 0);
+  const requestId = randomUUID();
+  await run("quest", { ...entry, lang: "fr", caloriesBurned: 10000, requestId });
+  await run("quest", { exercise, requestId });
+  await run("quest", { exercise, lang: "en" });
+  const result = await todayLog(a);
+  assert.equal(result.logs.length, 1);
+  assert.equal(result.logs[0].quest, true);
+  assert.equal(result.logs[0].sessionId, null);
+  assert(result.logs[0].duration < 1234 && result.energy < 10000);
+  assert.equal(result.energy, result.logs[0].caloriesBurned);
+  assert.equal(result.completedMs, 0);
+  assert.equal(result.live, null);
+  assert.equal((await rank()).questDoneToday, true);
+  assert.equal((await rank()).points, 13);
+  assert.equal(await dayColor(a), undefined);
+  assert.deepEqual(await run("history"), []);
+  assert.equal((await run("wrapped", { period: utcDay().slice(0, 7) })).sessions, 0);
+  await call(
+    "food-log",
+    { profileId: a.id, foodName: "Sample", calories: 15, mealType: "lunch", logDate: utcDay() },
+    a.cookie,
+  );
+  assert.equal(await dayColor(a), "food");
+  const sessionId = (await run("start")).session.id;
+  await run("log", { mode: "reps", exercise: "a1", sets: 3, reps: "10", sessionId });
+  await run("finish", { sessionId });
+  assert.equal(await dayColor(a), "both");
+  const after = await todayLog(a);
+  assert.equal(after.energy, result.energy + 8);
+  assert.equal((await run("history"))[0].energy, 8);
+  const id = after.logs.find((w) => !w.quest).id;
+  await call("workout-log?id=" + id, null, a.cookie, 200, "DELETE");
+  assert.equal(await dayColor(a), "food");
+  assert.equal((await todayLog(a)).energy, result.energy);
+  assert.equal((await todayLog(a)).completedMs, 0);
+});
+
+test("elapsed time counts each timer once, subtracts rest and preserves the full day's energy", async () => {
+  const a = await account("nova");
+  const run = a.connected;
+  await run("sync");
+  const sessionId = (await run("start")).session.id;
+  const log = { sessionId, mode: "reps", exercise: "a1", sets: 3, reps: "10" };
+  await run("log", { ...log, sessionId: randomUUID() }, 409);
+  await run("log", log);
+  await run("log", { ...log, mode: "time", exercise: "ca8", sets: null, duration: 2.5 });
+  await run("pause", { sessionId });
+  await run("log", log, 409);
+  await testQuery(
+    `UPDATE gb_sessions SET started=paused-interval '31 minutes 10 seconds', rest_ms=330000
+     WHERE id=$1 AND profile_id=$2`,
+    [sessionId, a.id],
+  );
+  const live = await todayLog(a);
+  assert.equal(live.completedMs, 0);
+  assert.equal(
+    Date.parse(live.live.paused) - Date.parse(live.live.started) - Number(live.live.rest_ms),
+    1540000,
+  );
+  assert.equal(live.energy, 22);
+  await run("finish", { sessionId });
+  assert.equal((await todayLog(a)).completedMs, 1540000, "finishing while paused must keep the frozen time");
+  await run("log", log, 409);
+  await testQuery(
+    `UPDATE gb_sessions SET started=ended-interval '31 minutes 10.7 seconds',rest_ms=330000
+     WHERE id=$1 AND profile_id=$2`,
+    [sessionId, a.id],
+  );
+  const saved = await todayLog(a);
+  assert.equal(saved.live, null);
+  assert.equal(saved.completedMs, 1540000);
+  assert.equal(saved.energy, 22);
+  assert.equal(await dayColor(a), "workout");
+  const next = (await run("start")).session.id;
+  for (let n = 0; n < 50; n++) await run("log", { ...log, sessionId: next });
+  await run("finish", { sessionId: next });
+  await testQuery(
+    `UPDATE gb_sessions SET started=ended-interval '3 minutes 0.6 seconds',rest_ms=40000
+     WHERE id=$1 AND profile_id=$2`,
+    [next, a.id],
+  );
+  const day = await todayLog(a);
+  const history = await run("history");
+  assert.equal(history.length, 2);
+  assert.equal(day.logs.length, 52);
+  assert.equal(day.energy, 422);
+  assert.equal(
+    day.energy,
+    history.reduce((n, w) => n + w.energy, 0),
+  );
+  assert.equal(day.completedMs, (25 * 60 + 40 + 2 * 60 + 20) * 1000);
+  const recap = await run("wrapped", { period: utcDay().slice(0, 7) });
+  assert.equal(recap.sessions, 2);
+  assert.equal(recap.energy, day.energy);
+  const b = await account("gaia");
+  assert.deepEqual(await todayLog(b), { logs: [], completedMs: 0, live: null, energy: 0 });
+  assert.equal(await dayColor(b), undefined);
+});
+
+test("overnight sessions stay together by UTC end date and legacy entries remain available", async () => {
+  const a = await account("sylve");
+  const run = a.connected;
+  await run("sync");
+  const sessionId = (await run("start")).session.id;
+  await run("log", { sessionId, mode: "time", exercise: "ca8", duration: 2.5, sets: null });
+  await run("finish", { sessionId });
+  await testQuery(
+    `UPDATE gb_sessions SET started='2024-02-29 23:56Z', ended='2024-03-01 00:04Z',rest_ms=150000
+     WHERE id=$1 AND profile_id=$2`,
+    [sessionId, a.id],
+  );
+  await testQuery("UPDATE workout_logs SET log_date='2024-02-29' WHERE profile_id=$1", [a.id]);
+  assert.equal((await todayLog(a, "2024-03-01")).completedMs, 330000);
+  assert.equal((await todayLog(a, "2024-02-29")).energy, 0);
+  assert.equal(await dayColor(a, "2024-02-29"), undefined);
+  assert.equal(await dayColor(a, "2024-03-01"), "workout");
+  assert.equal((await run("wrapped", { period: "2024-02" })).energy, null);
+  assert.equal((await run("wrapped", { period: "2024-03" })).energy, 14);
+  await legacyLog(a.id, "2024-02-29", "Fixture", 7);
+  assert.equal(await dayColor(a, "2024-02-29"), "workout");
+  assert.equal((await todayLog(a, "2024-02-29")).energy, 7);
 });
