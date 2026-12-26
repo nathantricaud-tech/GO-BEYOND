@@ -146,6 +146,7 @@ export default function Exercises({ userGoal, profileId, age, weight }: Props) {
       {selected && (
         <ExerciseLog
           ex={selected}
+          plan={tab === "programs" ? program?.name : undefined}
           adult={age >= 19 && age <= 59}
           mass={referenceMass(age, weight)}
           close={() => select(null)}

@@ -1,16 +1,17 @@
 import { owner, forbidden } from "@/lib/owner";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { foodLogs, workoutLogs } from "@/db/schema";
+import { workoutDates } from "@/lib/connected/activity";
+import { foodLogs } from "@/db/schema";
 import { and, eq, gte, lte } from "drizzle-orm";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const profileId = searchParams.get("profileId");
-    if (!profileId || !await owner(request,profileId)) return forbidden();
+    if (!profileId || !(await owner(request, profileId))) return forbidden();
     const month = searchParams.get("month"); // "YYYY-MM"
-    if (!profileId || !month) {
+    if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
       return NextResponse.json({ error: "profileId and month are required" }, { status: 400 });
     }
     const pid = parseInt(profileId);
@@ -20,24 +21,20 @@ export async function GET(request: NextRequest) {
     const lastDay = new Date(year, mon, 0).getDate(); // day 0 of next month = last day of this month
     const end = `${month}-${String(lastDay).padStart(2, "0")}`;
 
-    const [foodRows, workoutRows] = await Promise.all([
+    const [foodRows, trainingDates] = await Promise.all([
       db
-        .select({ logDate: foodLogs.logDate })
+        .selectDistinct({ logDate: foodLogs.logDate })
         .from(foodLogs)
         .where(and(eq(foodLogs.profileId, pid), gte(foodLogs.logDate, start), lte(foodLogs.logDate, end))),
-      db
-        .select({ logDate: workoutLogs.logDate })
-        .from(workoutLogs)
-        .where(and(eq(workoutLogs.profileId, pid), gte(workoutLogs.logDate, start), lte(workoutLogs.logDate, end))),
+      workoutDates(pid, start, end),
     ]);
 
     const foodDates = new Set(foodRows.map((r) => String(r.logDate)));
-    const workoutDates = new Set(workoutRows.map((r) => String(r.logDate)));
 
     const days: Record<string, "workout" | "food" | "both"> = {};
-    for (const d of new Set([...foodDates, ...workoutDates])) {
+    for (const d of new Set([...foodDates, ...trainingDates])) {
       const hasFood = foodDates.has(d);
-      const hasWorkout = workoutDates.has(d);
+      const hasWorkout = trainingDates.has(d);
       days[d] = hasFood && hasWorkout ? "both" : hasWorkout ? "workout" : "food";
     }
 

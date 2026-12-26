@@ -1,13 +1,13 @@
 "use client";
 import {ui} from "@/lib/ui-copy";
-import {HomeCompanion} from "./connected/Hub";
+import { HomeCompanion, useCopy, useHub } from "./connected/Hub";
+import { activeMs, clock, type Timer } from "@/lib/connected/time";
 import {HomeBadge} from "./RankCinema";
 import {RobotReminders} from "./RobotReminders";
 import { Pixel } from "./Pixels";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { calculateBMI, getMacroTargets } from "@/lib/nutrition";
-import { useLang } from "@/lib/i18n";
 import ActivityCalendar from "./ActivityCalendar";
 
 interface Profile {
@@ -29,6 +29,42 @@ interface WorkoutLog {
   category: string;
   duration: number;
   caloriesBurned: number | null;
+  sets: number | null;
+  reps: string | null;
+  quest: boolean;
+}
+
+interface WorkoutDay {
+  logs: WorkoutLog[];
+  energy: number | null;
+  completedMs: number;
+  live: Timer | null;
+}
+
+function TrainingTime({ day }: { day: WorkoutDay }) {
+  const [tick, setTick] = useState(() => Date.now());
+  const live = day.live;
+  useEffect(() => {
+    if (!live || live.paused) return;
+    const update = () => {
+      if (!document.hidden) setTick(Date.now());
+    };
+    const interval = setInterval(update, 1000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [live]);
+  const value = clock(day.completedMs + (live ? activeMs(live, tick) : 0));
+  return (
+    <span
+      className="font-bold text-blue-400 leading-8"
+      style={{ fontSize: value.length > 5 ? "clamp(16px, 5vw, 21px)" : "clamp(20px, 6.6vw, 24px)" }}
+    >
+      {value}
+    </span>
+  );
 }
 
 interface FoodLog {
@@ -42,45 +78,75 @@ interface FoodLog {
 }
 
 export default function Dashboard({ profile }: { profile: Profile }) {
-  const { lang } = useLang();
+  const { tr, lang } = useCopy();
+  const { version } = useHub();
+  const request = useRef<AbortController | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [revision, refresh] = useState(0);
   const [todayFoods, setTodayFoods] = useState<FoodLog[]>([]);
-  const [todayWorkouts, setTodayWorkouts] = useState<WorkoutLog[]>([]);
+  const [day, setDay] = useState<WorkoutDay | null>(null);
   const [waterGlasses, setWaterGlasses] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const today = new Date().toISOString().split("T")[0];
+  const [today, setToday] = useState(() => new Date().toISOString().slice(0, 10));
+  useEffect(() => {
+    const nextDay = Date.parse(today) + 86400000;
+    const roll = setTimeout(
+      () => setToday(new Date().toISOString().slice(0, 10)),
+      Math.max(0, nextDay - Date.now()) + 100,
+    );
+    return () => clearTimeout(roll);
+  }, [today]);
   const dailyTarget = profile.dailyCalorieTarget || 2000;
   const macros = getMacroTargets(dailyTarget, profile.goal);
   const bmi = calculateBMI(profile.weight, profile.height);
 
   const fetchAll = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
     try {
-      const [foodRes, workoutRes, waterRes] = await Promise.all([
-        fetch(`/api/food-log?profileId=${profile.id}&date=${today}`),
-        fetch(`/api/workout-log?profileId=${profile.id}&date=${today}`),
-        fetch(`/api/water?profileId=${profile.id}&date=${today}`),
-      ]);
-      const [foodData, workoutData, waterData] = await Promise.all([
-        foodRes.json(), workoutRes.json(), waterRes.json(),
-      ]);
-      setTodayFoods(foodData.logs || []);
-      setTodayWorkouts(workoutData.logs || []);
-      setWaterGlasses(waterData.glasses || 0);
-    } catch (error) {
-      console.error("Error:", error);
+      const [foodData, workoutData, waterData] = await Promise.all(
+        ["food-log", "workout-log", "water"].map(async (path) => {
+          const res = await fetch(`/api/${path}?profileId=${profile.id}&date=${today}`, { signal });
+          if (!res.ok) throw new Error(String(res.status));
+          return res.json();
+        }),
+      );
+      if (signal.aborted) return;
+      if (!Array.isArray(workoutData.logs) || !Number.isFinite(workoutData.completedMs)) throw new Error();
+      setTodayFoods(foodData.logs);
+      setDay(workoutData);
+      setWaterGlasses(waterData.glasses);
+      setFailed(false);
+      refresh((n) => n + 1);
+    } catch {
+      if (!signal.aborted) setFailed(true);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [profile.id, today]);
 
-  useEffect(() => { void Promise.resolve().then(fetchAll); }, [fetchAll]);
+  useEffect(() => {
+    void Promise.resolve().then(fetchAll);
+    window.addEventListener("online", fetchAll);
+    window.addEventListener("focus", fetchAll);
+    return () => {
+      request.current?.abort();
+      window.removeEventListener("online", fetchAll);
+      window.removeEventListener("focus", fetchAll);
+    };
+  }, [fetchAll, version]);
 
   const deleteWorkout = async (id: number) => {
     try {
-      await fetch(`/api/workout-log?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/workout-log?id=${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      window.dispatchEvent(new Event("gb-rank-sync"));
       await fetchAll();
-    } catch (error) {
-      console.error("Error deleting workout:", error);
+    } catch {
+      setFailed(true);
     }
   };
 
@@ -101,8 +167,6 @@ export default function Dashboard({ profile }: { profile: Profile }) {
   const caloriePercentage = Math.min((totalCalories / dailyTarget) * 100, 100);
   const remaining = dailyTarget - totalCalories;
 
-  const totalWorkoutMins = todayWorkouts.reduce((s, w) => s + w.duration, 0);
-  const totalBurned = todayWorkouts.reduce((s, w) => s + (w.caloriesBurned || 0), 0);
   const waterTarget = 8;
   const waterPct = Math.min((waterGlasses / waterTarget) * 100, 100);
 
@@ -125,6 +189,13 @@ export default function Dashboard({ profile }: { profile: Profile }) {
     return <div className="flex justify-center py-20"><div className="w-12 h-12 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" /></div>;
   }
 
+  if (failed || !day) {
+    return <div className="gb-panel gb-stack" role="alert">
+      <p>{tr("failed")}</p>
+      <button className="gb-btn" onClick={fetchAll}>{tr("retry")}</button>
+    </div>;
+  }
+  const todayWorkouts = day.logs;
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="gb-ridge relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600/30 via-primary-500/20 to-teal-600/10 p-6 border border-primary-500/20">
@@ -148,7 +219,7 @@ export default function Dashboard({ profile }: { profile: Profile }) {
             </div>
           </div>
           <div className="mt-4">
-            <ActivityCalendar profileId={profile.id} />
+            <ActivityCalendar key={today.slice(0, 7)} profileId={profile.id} revision={revision} />
           </div>
         </div>
       </div>
@@ -164,14 +235,14 @@ export default function Dashboard({ profile }: { profile: Profile }) {
         {/* Calories Burned */}
         <div className="glass rounded-2xl p-4 text-center card-hover">
           <div className="w-10 h-10 mx-auto rounded-xl bg-red-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="fire"/></span></div>
-          <span className="text-2xl font-bold text-red-400">{totalBurned}</span>
-          <p className="text-xs text-gray-500 mt-0.5">kcal {ui(lang,"Dashboard.burned")}</p>
+          <span className="text-2xl font-bold text-red-400">{day.energy ?? "–"}</span>
+          <p className="text-xs text-gray-500 mt-0.5">{tr("dailyEnergy")}</p>
         </div>
-        {/* Workout Minutes */}
+        {/* Active session time */}
         <div className="glass rounded-2xl p-4 text-center card-hover">
           <div className="w-10 h-10 mx-auto rounded-xl bg-blue-500/20 flex items-center justify-center mb-2"><span className="text-xl"><Pixel name="timer"/></span></div>
-          <span className="text-2xl font-bold text-blue-400">{totalWorkoutMins}</span>
-          <p className="text-xs text-gray-500 mt-0.5">min {ui(lang,"Dashboard.trained")}</p>
+          <TrainingTime day={day} />
+          <p className="text-xs text-gray-500 mt-0.5">{tr("activeTime")}</p>
         </div>
       </div>
 
@@ -280,14 +351,16 @@ export default function Dashboard({ profile }: { profile: Profile }) {
           </h3>
           <div className="space-y-2">
             {todayWorkouts.map(w => (
-              <div key={w.id} className="flex items-center justify-between px-4 py-3 bg-white/5 rounded-xl group">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-lg"><Pixel name="training"/></span>
-                  <span className="text-sm text-gray-300 truncate">{w.exerciseName}</span>
+              <div key={w.id} className="flex items-center justify-between gap-2 px-3 py-3 bg-white/5 rounded-xl group">
+                <div className="min-w-0">
+                  {w.quest && <p className="text-xs text-amber-300">{ui(lang,"RankGallery.daily_quest")}</p>}
+                  <p className="text-sm text-gray-300 break-words">{w.exerciseName}</p>
+                  <span className="text-xs text-gray-400">
+                    {w.sets && w.reps ? `${w.sets} × ${w.reps}` : w.reps || `${w.duration} min`}
+                  </span>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-gray-500 flex-shrink-0">
-                  <span>⏱️ {w.duration}min</span>
-                  {w.caloriesBurned ? <span className="text-red-400">🔥 {w.caloriesBurned}</span> : null}
+                <div className="flex items-center gap-2 text-xs text-gray-500 flex-shrink-0">
+                  {w.caloriesBurned != null && <span className="text-red-300">≈ {w.caloriesBurned} kcal</span>}
                   <button
                     onClick={() => deleteWorkout(w.id)}
                     aria-label={ui(lang,"Dashboard.delete_this_exercise")}

@@ -12,9 +12,9 @@ import { scene } from "@/lib/connected/scene";
 import { useCopy, useHub } from "./Hub";
 import Sprite from "./Sprite";
 import { FriendCard } from "./Sharing";
-import { clock } from "./Companion";
+import { activeMs, clock } from "@/lib/connected/time";
 export type Memory = { id: number; kind: "robot" | "wrapped"; card: Card; at: string };
-type History = Session & { ended: string };
+type History = Session & { ended: string; energy: number | null };
 
 function metricValue(key: string, value: string, lang: Lang) {
   if (key === "energy") return "≈ " + Number(value).toLocaleString(lang) + " kcal";
@@ -461,8 +461,8 @@ export default function Memories() {
               <small>{new Date(row.started).toLocaleString(lang)}</small>
               <p>{row.plan}</p>
               <p>
-                {tr("log")} · {row.count} ·{" "}
-                {clock(Date.parse(row.ended) - Date.parse(row.started) - Number(row.rest_ms))}
+                {row.count ? `${tr("log")} · ${row.count}` : tr("emptySession")} · {clock(activeMs(row))}
+                {row.energy != null && <> · ≈ {row.energy} kcal</>}
               </p>
             </div>
           ))}

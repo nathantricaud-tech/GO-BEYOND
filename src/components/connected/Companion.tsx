@@ -1,16 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useCopy, useHub } from "./Hub";
+import { activeMs, clock } from "@/lib/connected/time";
 import { say } from "@/lib/connected/copy";
 import Sprite from "./Sprite";
 
 export function trainingPose(elapsed: number) {
   const phase = Math.max(0, elapsed) % 18000;
   return phase < 7000 ? "run" : phase < 14000 ? "curl" : "breathe";
-}
-export function clock(ms: number) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return [Math.floor(total / 60), total % 60].map((n) => String(n).padStart(2, "0")).join(":");
 }
 export default function Companion({ plan, hidden }: { plan?: string; hidden?: boolean }) {
   const { session, state, send, ready, busy, error } = useHub(),
@@ -25,9 +22,7 @@ export default function Companion({ plan, hidden }: { plan?: string; hidden?: bo
     return () => clearInterval(id);
   }, [session, hidden]);
   const paused = session?.paused;
-  const elapsed = session
-    ? (paused ? Date.parse(paused) : tick) - Date.parse(session.started) - Number(session.rest_ms)
-    : 0;
+  const elapsed = session ? activeMs(session, tick) : 0;
   const pose = session ? (paused ? "breathe" : trainingPose(elapsed)) : done ? "joy" : "wave";
   const [compact, shrink] = useState(false);
   const expanded = !!(session || done) && !compact && state.motion !== "off";

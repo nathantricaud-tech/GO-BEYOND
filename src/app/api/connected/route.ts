@@ -18,9 +18,16 @@ import {
   type Snapshot,
 } from "@/lib/connected/model";
 import { previousMonth, type MonthlyResult } from "@/lib/connected/monthly";
-import { loggedSession } from "@/lib/connected/wrapped-db";
+import { activitySql, loggedSession } from "@/lib/connected/wrapped-db";
 import { totals } from "@/lib/connected/rank";
-import { estimateFromDuration, estimateFromReps, isTimeBased, referenceMass } from "@/lib/exercise-calc";
+import { getDailyQuest } from "@/lib/daily-quest";
+import {
+  estimateFromDuration,
+  estimateFromReps,
+  getExerciseDefaults,
+  isTimeBased,
+  referenceMass,
+} from "@/lib/exercise-calc";
 import { exercises } from "@/lib/exercises-db";
 import { translateExercise } from "@/lib/exercise-i18n";
 
@@ -34,9 +41,10 @@ async function recap(db: PoolClient, id: number, period: unknown) {
   const cutoff = new Date(Math.min(Date.now(), end.getTime() - 1));
   const block = (day: Date) => (annual ? day.getUTCMonth() : Math.floor((day.getUTCDate() - 1) / 7));
   const logs = await db.query<{ day: string; name: string; kcal: string | null }>(
-    `SELECT log_date::text AS day,exercise_name AS name,sum(calories_burned) AS kcal
-    FROM workout_logs WHERE profile_id=$1 AND log_date>=$2::date AND log_date<=$3::date
-    GROUP BY log_date,exercise_name`,
+    `WITH activity AS (${activitySql})
+     SELECT activity_day::text AS day,exercise_name AS name,sum(calories_burned) AS kcal
+     FROM activity WHERE activity_day BETWEEN $2::date AND $3::date
+     GROUP BY activity_day,exercise_name`,
     [id, start.toISOString().slice(0, 10), cutoff.toISOString().slice(0, 10)],
   );
   const sessions = await db.query(
@@ -125,8 +133,10 @@ export async function POST(req: NextRequest) {
     if (op === "history")
       return (
         await db.query(
-          `SELECT s.*,count(w.id)::int AS count FROM gb_sessions s LEFT JOIN gb_receipts r ON r.session_id=s.id
-   LEFT JOIN workout_logs w ON w.id=r.log_id WHERE s.profile_id=$1 AND ended IS NOT NULL GROUP BY s.id ORDER BY ended DESC LIMIT 20`,
+          `SELECT s.*,count(w.id)::int AS count,sum(w.calories_burned)::int AS energy
+           FROM gb_sessions s LEFT JOIN gb_receipts r ON r.session_id=s.id AND r.profile_id=s.profile_id
+           LEFT JOIN workout_logs w ON w.id=r.log_id AND w.profile_id=s.profile_id
+           WHERE s.profile_id=$1 AND ended IS NOT NULL GROUP BY s.id ORDER BY ended DESC LIMIT 20`,
           [id],
         )
       ).rows;
@@ -151,7 +161,8 @@ export async function POST(req: NextRequest) {
     const snapshot = async () => {
       const { rows } = await db.query(
         `SELECT s.id,s.started,s.paused,s.plan,s.rest_ms,count(w.id)::int AS count
-    FROM gb_sessions s LEFT JOIN gb_receipts r ON r.session_id=s.id LEFT JOIN workout_logs w ON w.id=r.log_id
+    FROM gb_sessions s LEFT JOIN gb_receipts r ON r.session_id=s.id AND r.profile_id=s.profile_id
+    LEFT JOIN workout_logs w ON w.id=r.log_id AND w.profile_id=s.profile_id
     WHERE s.profile_id=$1 AND ended IS NULL GROUP BY s.id`,
         [id],
       );
@@ -253,64 +264,87 @@ export async function POST(req: NextRequest) {
         plan,
         b.shared || null,
       ]);
-    } else if (["finish", "pause", "resume", "log"].includes(String(op))) {
-      const current = (await snapshot()).session;
-      requireThat((current?.id ?? null) === b.sessionId, 409);
-      if (op === "log") {
-        requireThat(!current?.paused, 409);
-        const ex = exercises.find((e) => e.id === b.exercise);
+    } else if (op === "log" || op === "quest") {
+      // Only a server-selected daily quest can have a receipt without a session.
+      // Keep that receipt separate even when a timer happens to be running.
+      let sessionId: string | null = null;
+      let ex, sets: number | null, reps: string, estimate;
+      const mass = referenceMass(p.age, p.weight);
+      if (op === "quest") {
+        const { day } = (await db.query("SELECT (now() AT TIME ZONE 'UTC')::date::text AS day")).rows[0];
+        ex = getDailyQuest(id, day);
+        requireThat(b.exercise === ex.id, 409);
+        const done = await db.query(
+          `SELECT 1 FROM workout_logs WHERE profile_id=$1 AND log_date=$2
+           AND exercise_name IN ($3,$4) LIMIT 1`,
+          [id, day, ex.name, translateExercise(ex, "fr").name],
+        );
+        if (done.rowCount) return snapshot();
+        const defaults = getExerciseDefaults(ex);
+        if (defaults.mode === "time") {
+          sets = null;
+          estimate = estimateFromDuration(ex, defaults.defaultDurationMin!, mass);
+          reps = estimate.durationMin + " min";
+        } else {
+          sets = defaults.defaultSets;
+          reps = String(defaults.defaultRepsPerSet);
+          estimate = estimateFromReps(ex, sets, defaults.defaultRepsPerSet, mass);
+        }
+      } else {
+        const current = (await snapshot()).session;
+        requireThat(current && !current.paused && current.id === b.sessionId, 409);
+        sessionId = current.id;
+        ex = exercises.find((e) => e.id === b.exercise);
         requireThat(ex);
-        const name = translateExercise(ex, b.lang === "fr" ? "fr" : "en").name;
-        const mass = referenceMass(p.age, p.weight);
-        // Earlier clients supply only a duration. New entries declare the catalog mode.
-        const sets = b.sets == null ? null : integer(b.sets, 10000);
-        const reps = limited(b.reps, 50);
-        let estimate;
         if (b.mode === "reps") {
-          requireThat(!isTimeBased(ex) && sets !== null && /^[1-9]\d{0,3}$/.test(reps));
+          sets = integer(b.sets, 9999);
+          reps = limited(b.reps, 4);
+          requireThat(!isTimeBased(ex) && /^[1-9]\d{0,3}$/.test(reps));
           estimate = estimateFromReps(ex, sets, Number(reps), mass);
           requireThat(estimate.durationMin <= 1440);
         } else {
-          requireThat(b.mode === undefined || (b.mode === "time" && isTimeBased(ex) && sets === null));
-          requireThat(
-            typeof b.duration === "number" &&
-              Number.isFinite(b.duration) &&
-              b.duration >= 0.1 &&
-              b.duration <= 1440,
-          );
+          requireThat(b.mode === "time" && isTimeBased(ex) && b.sets == null);
+          requireThat(typeof b.duration === "number" && b.duration >= 0.1 && b.duration <= 1440);
+          sets = null;
           estimate = estimateFromDuration(ex, b.duration, mass);
+          reps = estimate.durationMin + " min";
         }
-        const log = await db.query(
-          `INSERT INTO workout_logs(profile_id,exercise_name,category,duration,calories_burned,sets,reps,log_date)
-      VALUES($1,$2,$3,$4,$5,$6,$7,(now() AT TIME ZONE 'UTC')::date) RETURNING id`,
-          [
-            id,
-            name,
-            ex.category,
-            Math.max(1, Math.round(estimate.durationMin)),
-            estimate.caloriesBurned,
-            sets,
-            b.mode === "time" ? estimate.durationMin + " min" : reps,
-          ],
-        );
-        await db.query(
-          "UPDATE gb_receipts SET session_id=$1,log_id=$2 WHERE profile_id=$3 AND request_id=$4",
-          [current?.id ?? null, log.rows[0].id, id, b.requestId],
-        );
+      }
+      const log = await db.query(
+        `INSERT INTO workout_logs(profile_id,exercise_name,category,duration,calories_burned,sets,reps,log_date)
+         VALUES($1,$2,$3,$4,$5,$6,$7,(now() AT TIME ZONE 'UTC')::date) RETURNING id`,
+        [
+          id,
+          translateExercise(ex, b.lang === "fr" ? "fr" : "en").name,
+          ex.category,
+          Math.max(1, Math.round(estimate.durationMin)),
+          estimate.caloriesBurned,
+          sets,
+          reps,
+        ],
+      );
+      await db.query("UPDATE gb_receipts SET session_id=$1,log_id=$2 WHERE profile_id=$3 AND request_id=$4", [
+        sessionId,
+        log.rows[0].id,
+        id,
+        b.requestId,
+      ]);
+    } else if (op === "finish" || op === "pause" || op === "resume") {
+      const current = (await snapshot()).session;
+      requireThat(current && current.id === b.sessionId, 409);
+      if (op === "pause") {
+        requireThat(!current.paused, 409);
+        await db.query("UPDATE gb_sessions SET paused=now() WHERE id=$1", [current.id]);
       } else {
-        requireThat(current, 409);
-        if (op === "pause") {
-          requireThat(!current.paused, 409);
-          await db.query("UPDATE gb_sessions SET paused=now() WHERE id=$1", [current.id]);
-        } else {
-          requireThat(op === "finish" || current.paused, 409);
-          await db.query(
-            `UPDATE gb_sessions SET rest_ms=rest_ms+coalesce(extract(epoch FROM now()-paused)*1000,0)::bigint,paused=NULL,
-        ended=CASE WHEN $2 THEN now() END WHERE id=$1`,
-            [current.id, op === "finish"],
-          );
-          if (op === "finish") await event("finish", {});
-        }
+        requireThat(op === "finish" || current.paused, 409);
+        // Match the millisecond precision of the browser and the pg Date parser.
+        await db.query(
+          `UPDATE gb_sessions SET rest_ms=rest_ms+coalesce(extract(epoch FROM
+             date_trunc('milliseconds',now())-date_trunc('milliseconds',paused))*1000,0)::bigint,
+           paused=NULL,ended=CASE WHEN $2 THEN now() END WHERE id=$1`,
+          [current.id, op === "finish"],
+        );
+        if (op === "finish") await event("finish", {});
       }
     } else requireThat(false);
     const unlocked = award(state, state.rank, op === "memory" && !!b.period);
@@ -321,7 +355,7 @@ export async function POST(req: NextRequest) {
     if (
       !saved.rowCount ||
       JSON.stringify(state) !== previous ||
-      ["start", "pause", "resume", "finish", "log"].includes(String(op))
+      ["start", "pause", "resume", "finish", "log", "quest"].includes(String(op))
     ) {
       version++;
       await db.query(

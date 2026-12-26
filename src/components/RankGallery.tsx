@@ -12,8 +12,6 @@ import ExerciseAnimation from "./ExerciseAnimation";
 import { useLang } from "@/lib/i18n";
 import { localReps, EXERCISE_FR, translateDifficulty } from "@/lib/exercise-i18n";
 import { translateRankName } from "@/lib/ranks";
-import { getExerciseDefaults, estimateFromReps, estimateFromDuration } from "@/lib/exercise-calc";
-import { exercises } from "@/lib/exercises-db";
 
 interface RankDef {
   key: string;
@@ -118,18 +116,8 @@ export function RankSection({ profileId }: { profileId: number }) {
     if (!data || data.questDoneToday) return;
     setCompletingQuest(true);
     try {
-      const q = exercises.find(ex=>ex.id===data.todaysQuest.id);
-      if(!q){setLoadError(true);return;}
-      const mode = getExerciseDefaults(q).mode;
-      const session = mode === "reps"
-        ? estimateFromReps(q, q.defaultSets, getExerciseDefaults(q).defaultRepsPerSet)
-        : estimateFromDuration(q, getExerciseDefaults(q).defaultDurationMin || 10);
-      const success=await hub.send("log",{
-        sessionId:hub.session?.id??null,exercise:q.id,lang,
-        duration:session.durationMin,
-        mode,sets:mode==="reps"?q.defaultSets:null,reps:mode==="reps"?String(getExerciseDefaults(q).defaultRepsPerSet):q.defaultReps
-      });
-      if(success)await fetchRank();
+      await hub.send("quest", { exercise: data.todaysQuest.id, lang });
+      await fetchRank();
     } catch {
       setLoadError(true);
     } finally {
@@ -320,10 +308,10 @@ export function RankSection({ profileId }: { profileId: number }) {
             </p>
           </div>
         </div>
-        {hub.session?.paused && <p>{copy(lang)("rest")} · {copy(lang)("resume")} ({copy(lang)("training")})</p>}
+        {!data.questDoneToday && <p className="text-xs text-gray-400 mt-3">{copy(lang)("standaloneQuest")}</p>}
         <button
           onClick={completeQuest}
-          disabled={data.questDoneToday || completingQuest || !hub.ready || hub.busy || !!hub.session?.paused}
+          disabled={data.questDoneToday || completingQuest || !hub.ready || hub.busy}
           className={`w-full mt-4 py-3 rounded-xl font-medium text-sm transition-all active:scale-[0.98] ${
             data.questDoneToday
               ? "bg-primary-500/15 text-primary-400 border border-primary-500/30"

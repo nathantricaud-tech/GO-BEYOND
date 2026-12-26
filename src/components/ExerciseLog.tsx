@@ -62,12 +62,14 @@ function Counter({
 
 export default function ExerciseLog({
   ex,
+  plan,
   mass,
   adult,
   close,
   logged,
 }: {
   ex: Exercise;
+  plan?: string;
   mass: number;
   adult: boolean;
   close: () => void;
@@ -103,10 +105,10 @@ export default function ExerciseLog({
   }, []);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (disabled || saving || hub.busy || !hub.ready || hub.session?.paused) return;
+    if (disabled || saving || hub.busy || !hub.ready || !hub.session || hub.session.paused) return;
     save(true);
     const ok = await hub.send("log", {
-      sessionId: hub.session?.id ?? null,
+      sessionId: hub.session.id,
       exercise: ex.id,
       lang,
       mode: defaults.mode,
@@ -163,7 +165,19 @@ export default function ExerciseLog({
             </small>
           )}
           {disabled && <small role="alert">{tr("checkEntry")}</small>}
-          {hub.session?.paused ? (
+          {!hub.session ? (
+            <>
+              <small>{tr("startLog")}</small>
+              <button
+                type="button"
+                className="gb-action"
+                disabled={!hub.ready || hub.busy || saving}
+                onClick={() => hub.send("start", { plan: plan ?? "" })}
+              >
+                {tr("start")}
+              </button>
+            </>
+          ) : hub.session.paused ? (
             <div className="gb-row">
               <p>{tr("restLog")}</p>
               <button

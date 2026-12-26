@@ -1,4 +1,4 @@
-const CACHE = "go-beyond-connected-v6";
+const CACHE = "go-beyond-connected-v7";
 const CORE = ["/", "/manifest.json", "/manifest-en.json", "/icons/arcade-192.png", "/icons/arcade.svg"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE))));
 self.addEventListener("activate", (e) =>

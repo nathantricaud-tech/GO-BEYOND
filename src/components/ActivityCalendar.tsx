@@ -1,11 +1,12 @@
 "use client";
 import {ui} from "@/lib/ui-copy";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useLang } from "@/lib/i18n";
 
 interface Props {
   profileId: number;
+  revision: number;
 }
 
 type DayStatus = "workout" | "food" | "both";
@@ -16,31 +17,30 @@ const STATUS_COLOR: Record<DayStatus, string> = {
   both: "bg-amber-400",
 };
 
-export default function ActivityCalendar({ profileId }: Props) {
+export default function ActivityCalendar({ profileId, revision }: Props) {
   const { lang } = useLang();
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
-    return { year: d.getFullYear(), month: d.getMonth() + 1 }; // month 1-12
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 }; // month 1-12
   });
   const [days, setDays] = useState<Record<string, DayStatus>>({});
   const [loading, setLoading] = useState(true);
 
   const monthKey = `${cursor.year}-${String(cursor.month).padStart(2, "0")}`;
 
-  const fetchMonth = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/activity-calendar?profileId=${profileId}&month=${monthKey}`);
-      const data = await res.json();
-      setDays(data.days || {});
-    } catch {
-      setDays({});
-    } finally {
-      setLoading(false);
-    }
-  }, [profileId, monthKey]);
-
-  useEffect(() => { void Promise.resolve().then(fetchMonth); }, [fetchMonth]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetch(`/api/activity-calendar?profileId=${profileId}&month=${monthKey}`, { signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (!signal.aborted) setDays(data.days);
+      })
+      .catch(() => { if (!signal.aborted) setDays({}); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [profileId, monthKey, revision]);
 
   const monthLabel = new Date(cursor.year, cursor.month - 1, 1).toLocaleDateString(
     ui(lang,"ActivityCalendar.en_us"),
@@ -59,6 +59,7 @@ export default function ActivityCalendar({ profileId }: Props) {
   }
 
   const goMonth = (delta: number) => {
+    setLoading(true);
     setCursor((c) => {
       let m = c.month + delta;
       let y = c.year;
