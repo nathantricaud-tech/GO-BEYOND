@@ -27,7 +27,7 @@ export function seal(keys:Keys,message:string){
  return Buffer.concat([salt,Buffer.from([0,0,16,0,65]),local,cipher.update(record),cipher.final(),cipher.getAuthTag()]);
 }
 
-export async function deliver(device:Device,message:string){
+export async function deliver(device:Device,message:string,immediate=false){
  if(!validDevice(device))return 410;
  const pub=process.env.GB_VAPID_PUBLIC!, raw=Buffer.from(pub,"base64url");
  const key=createPrivateKey({format:"jwk",key:{kty:"EC",crv:"P-256",x:raw.subarray(1,33).toString("base64url"),y:raw.subarray(33).toString("base64url"),d:process.env.GB_VAPID_PRIVATE!}});
@@ -36,7 +36,7 @@ export async function deliver(device:Device,message:string){
  const unsigned=encode({typ:"JWT",alg:"ES256"})+"."+encode(claims);
  const token=unsigned+"."+sign("sha256",Buffer.from(unsigned),{key,dsaEncoding:"ieee-p1363"}).toString("base64url");
  const response=await fetch(device.endpoint,{method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),
-   headers:{Authorization:"vapid t="+token+", k="+pub,TTL:"10800","Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",Urgency:"low"},
+   headers:{Authorization:"vapid t="+token+", k="+pub,TTL:immediate?"600":"10800","Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",Urgency:immediate?"normal":"low"},
    body:new Uint8Array(seal(device.keys,message))});
  return response.status;
 }

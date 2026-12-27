@@ -46,6 +46,24 @@ export type Network = {
 export const emblems = ["✦", "☀", "☾", "❖", "✿"];
 export const reactions = ["♥", "★", "✦"];
 export const crewText = {
+  notifications: ["Notifications Crew", "Crew notifications"],
+  inApp: ["Alertes dans l’appli", "In-app alerts"],
+  onDevice: ["Notifications sur cet appareil", "Device notifications"],
+  alertHelp: [
+    "Messages, invitations, défis et séances. Aucun nom ni texte de message sur l’écran verrouillé.",
+    "Messages, invites, challenges and sessions. No names or message text on your lock screen.",
+  ],
+  deviceHelp: [
+    "Sur iPhone, ajoute Go Beyond à l’écran d’accueil depuis Safari, puis ouvre l’app depuis son icône. Les alertes dans l’appli restent disponibles.",
+    "On iPhone, add Go Beyond to your Home Screen in Safari, then launch it from its icon. In-app alerts still work.",
+  ],
+  pushBlocked: [
+    "Autorise les notifications dans les réglages de ton appareil.",
+    "Allow notifications in your device settings.",
+  ],
+  activate: ["Activer", "Enable"],
+  deactivate: ["Désactiver", "Disable"],
+  unread: ["Nouveautés dans Crew", "Crew updates"],
   addFriend: ["Ajouter un ami", "Add friend"],
   inviteCode: ["Code de ton ami", "Friend code"],
   copyCode: ["Copier", "Copy"],

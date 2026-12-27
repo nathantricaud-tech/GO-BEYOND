@@ -7,8 +7,10 @@ import Sprite from "./Sprite";
 import { MyUploads } from "./Sharing";
 import { useWords, Direct } from "./Chat";
 import Lounge from "./Lounge";
+import { CrewNotificationSettings, Dot, useAlerts, useViewed } from "./CrewAlerts";
+import { lane } from "@/lib/connected/alerts";
 
-type Page = "home" | "add" | "create" | "friend" | "direct" | "settings" | "room";
+type Page = "home" | "add" | "create" | "friend" | "direct" | "settings" | "notifications" | "room";
 
 function Code({ value }: { value: string }) {
   const w = useWords(),
@@ -156,21 +158,23 @@ function GroupOptions({
         {room.members.length > 1 && (
           <details>
             <summary>{w("member")}</summary>
-            {room.members.filter((m) => m.id !== profileId).map((m) => (
-              <div className="gb-row" key={m.id}>
-                {m.look && <Sprite still look={m.look} size={38} />}
-                <b>{m.alias}</b>
-                <button
-                  className="gb-btn gb-danger"
-                  disabled={busy}
-                  onClick={() => {
-                    if (confirm(w("confirmBlock"))) void run("block", { other: m.id });
-                  }}
-                >
-                  {w("block")}
-                </button>
-              </div>
-            ))}
+            {room.members
+              .filter((m) => m.id !== profileId)
+              .map((m) => (
+                <div className="gb-row" key={m.id}>
+                  {m.look && <Sprite still look={m.look} size={38} />}
+                  <b>{m.alias}</b>
+                  <button
+                    className="gb-btn gb-danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm(w("confirmBlock"))) void run("block", { other: m.id });
+                    }}
+                  >
+                    {w("block")}
+                  </button>
+                </div>
+              ))}
           </details>
         )}
         {group.creator === profileId ? (
@@ -254,9 +258,15 @@ export default function Crew() {
   const { profileId } = useHub(),
     { tr } = useCopy(),
     w = useWords();
+  const { target, consume, items: alerts } = useAlerts();
+  const [start] = useState(target);
+  const initial: Page = start?.kind === "direct" ? "direct" : start && lane(start.kind) ? "room" : "home";
+  useEffect(() => {
+    consume();
+  }, [consume]);
   const [net, setNet] = useState<Network | null | undefined>(),
-    [page, show] = useState<Page>("home");
-  const [focus, choose] = useState(0),
+    [page, show] = useState<Page>(initial);
+  const [focus, choose] = useState(initial !== "home" && start ? start.topic : 0),
     [room, setRoom] = useState<Room | null>(null);
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
@@ -272,6 +282,15 @@ export default function Crew() {
   const friends = net?.links.filter((p) => p.accepted) ?? [],
     person = friends.find((p) => p.id === focus);
   const pending = net?.links.filter((p) => !p.accepted) ?? [];
+  useViewed(
+    alerts.filter(
+      (a) =>
+        page === "home" &&
+        ((a.kind === "friend" && pending.some((f) => f.id === a.topic)) ||
+          (a.kind === "invite" && net?.invitations.some((i) => i.id === a.topic))),
+    ),
+  );
+  const viewingChat = page === "direct" && net !== undefined;
   const request = useCallback(
     (op: string, data: Record<string, unknown> = {}) => post("/api/crew", { op, profileId, ...data }),
     [profileId],
@@ -309,18 +328,20 @@ export default function Crew() {
         inflight = false;
       }
     };
-    if (page === "direct") return;
+    if (viewingChat) return;
     void load();
     const timer = setInterval(load, groupId ? 4500 : 12000);
     document.addEventListener("visibilitychange", load);
     window.addEventListener("online", load);
+    window.addEventListener("gb-crew-update", load);
     return () => {
       active = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", load);
       window.removeEventListener("online", load);
+      window.removeEventListener("gb-crew-update", load);
     };
-  }, [request, groupId, page]);
+  }, [request, groupId, page, viewingChat]);
   const run: Run = async (op, data = {}) => {
     if (writing.current) return false;
     writing.current = true;
@@ -330,6 +351,7 @@ export default function Crew() {
     try {
       const result = await request(op, { group: groupId, ...data });
       if (ticket !== generation.current) return false;
+      if (op !== "room" && op !== "network") window.dispatchEvent(new Event("gb-alerts"));
       if (result?.posts) setRoom(result);
       else {
         setNet(result);
@@ -404,10 +426,24 @@ export default function Crew() {
               ? w("addFriend")
               : page === "create"
                 ? w("newGroup")
-                : page === "settings"
-                  ? w("manage")
-                  : "Beyond Crew"}
+                : page === "notifications"
+                  ? w("notifications")
+                  : page === "settings"
+                    ? w("manage")
+                    : "Beyond Crew"}
         </h3>
+        {home && net && (
+          <button
+            className="gb-btn"
+            aria-label={w("notifications")}
+            disabled={busy}
+            onClick={() => go("notifications")}
+          >
+            <svg width="21" height="21" viewBox="0 0 16 16" aria-hidden fill="currentColor">
+              <path d="M7 1h2v2h2v1h1v2h1v4h1v2H2v-2h1V6h1V4h1V3h2zM6 13h4v1H9v1H7v-1H6z" />
+            </svg>
+          </button>
+        )}
         {home && net && (
           <button className="gb-btn" aria-label={w("manage")} disabled={busy} onClick={() => go("settings")}>
             ···
@@ -543,6 +579,7 @@ export default function Crew() {
             {net.groups.map((g) => (
               <button key={g.id} className="gb-peer" onClick={() => go("room", g.id)}>
                 <span className="gb-emblem">{g.emblem}</span>
+                <Dot show={alerts.some((a) => lane(a.kind) && a.topic === g.id)} />
                 <div>
                   <b>{g.title}</b>
                   <small>
@@ -567,8 +604,12 @@ export default function Crew() {
           <small>{w("intro")}</small>
         </>
       )}
+      {net && page === "notifications" && <CrewNotificationSettings />}
       {net && page === "settings" && (
         <>
+          <button className="gb-btn" onClick={() => go("notifications")}>
+            {w("notifications")}
+          </button>
           <small>
             {w("code")} · {net.alias}
           </small>
@@ -637,12 +678,22 @@ export default function Crew() {
         ) : (
           <p>{w("forbidden")}</p>
         ))}
+      {net && ((page === "room" && !group) || (page === "direct" && !person)) && (
+        <p role="status">{w("forbidden")}</p>
+      )}
       {page === "direct" && person && <Direct key={person.id} friend={person} />}
       {group &&
         net &&
         (room ? (
           <>
-            <Lounge key={group.id} room={room} group={group} run={run} busy={busy} />
+            <Lounge
+              initial={start && start.topic === group.id ? (lane(start.kind) ?? "chats") : "chats"}
+              key={group.id}
+              room={room}
+              group={group}
+              run={run}
+              busy={busy}
+            />
             <GroupOptions group={group} net={net} room={room} run={run} busy={busy} />
           </>
         ) : (

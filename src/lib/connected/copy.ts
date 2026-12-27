@@ -2,6 +2,18 @@ import type { Lang } from "../i18n";
 import type { Robot } from "./model";
 
 const text = {
+  deletePhoto: ["Supprimer la photo", "Delete photo"],
+  removePhotoConfirm: [
+    "Supprimer définitivement cette photo de Go Beyond ? L’original sur ton téléphone sera conservé.",
+    "Permanently delete this photo from Go Beyond? The original on your phone will stay.",
+  ],
+  removedPhoto: ["Photo supprimée", "Photo deleted"],
+  changedPhoto: [
+    "Cette photo a été remplacée ou supprimée. Vérifie la galerie.",
+    "This photo was replaced or deleted. Check your gallery.",
+  ],
+  noRobots: ["Aucune capture de robot pour le moment.", "No robot snapshots yet."],
+  noWrapped: ["Aucune carte Wrapped pour le moment.", "No Wrapped cards yet."],
   deleteCapture: ["Supprimer la capture", "Delete capture"],
   confirmCapture: [
     "Supprimer cette capture de la galerie et du RoboLab ? Les copies déjà partagées resteront visibles.",

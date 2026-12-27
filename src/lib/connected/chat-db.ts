@@ -1,3 +1,4 @@
+import { alert } from "./alerts-db";
 import type { PoolClient } from "pg";
 import { integer, limited, requireThat, uuid } from "./db";
 
@@ -22,15 +23,22 @@ async function friends(db: PoolClient, me: number, other: number) {
   requireThat(link.rowCount, 403);
 }
 
-export async function direct(db: PoolClient, id: number, op: string, b: Record<string, unknown>) {
+export async function direct(
+  db: PoolClient,
+  id: number,
+  op: string,
+  b: Record<string, unknown>,
+  queued: number[],
+) {
   const other = integer(b.other);
   await friends(db, id, other);
   if (op === "sendDirect") {
-    await db.query(
+    const inserted = await db.query(
       `INSERT INTO gb_direct_messages(sender,recipient,nonce,body)
-       VALUES($1,$2,$3,$4) ON CONFLICT(sender,nonce) DO NOTHING`,
+       VALUES($1,$2,$3,$4) ON CONFLICT(sender,nonce) DO NOTHING RETURNING id`,
       [id, other, uuid(b.nonce), message(b.body)],
     );
+    if (inserted.rowCount) await alert(db, queued, id, "direct", id, inserted.rows[0].id, [other]);
   } else if (op === "deleteDirect" || op === "reportDirect") {
     const report = op === "reportDirect";
     const updated = await db.query(
@@ -72,7 +80,13 @@ export async function disconnect(db: PoolClient, id: number, other: number) {
 }
 
 // Called with the graph lock held. An invitation never grants room access.
-export async function inviteGroup(db: PoolClient, id: number, group: number, selected: unknown) {
+export async function inviteGroup(
+  db: PoolClient,
+  id: number,
+  group: number,
+  selected: unknown,
+  queued: number[],
+) {
   requireThat(Array.isArray(selected) && selected.length <= 11);
   const ids = selected.map((value) => integer(value));
   requireThat(new Set(ids).size === ids.length && !ids.includes(id));
@@ -97,6 +111,7 @@ export async function inviteGroup(db: PoolClient, id: number, group: number, sel
     );
     requireThat(invited.rowCount, 409);
   }
+  await alert(db, queued, id, "invite", group, null, ids);
 }
 
 export async function respondGroup(db: PoolClient, id: number, group: number, yes: boolean) {

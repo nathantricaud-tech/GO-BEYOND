@@ -4,7 +4,7 @@ import NextImage from "next/image";
 
 import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback } from "react";
-import { RobotToast } from "@/components/RobotReminders";
+import { RobotToast, notificationRequest } from "@/components/RobotReminders";
 import { RankWatcher } from "@/components/RankCinema";
 import { useSeason, Weather } from "@/components/Season";
 import { Pixel } from "@/components/Pixels";
@@ -32,6 +32,7 @@ import { Provider, useCopy, useHub } from "@/components/connected/Hub";
 const ReflexGame = dynamic(() => import("@/components/ReflexGame"), {
   loading: () => <div className="skeleton h-32" aria-busy="true" />,
 });
+import { Dot, useAlerts } from "@/components/connected/CrewAlerts";
 import { useLang } from "@/lib/i18n";
 
 interface Profile {
@@ -54,7 +55,8 @@ const Lab = dynamic(() => import("@/components/connected/Lab"));
 function LabPage() {
   const { area, ready } = useHub(),
     { tr } = useCopy();
-  return ready ? <Lab key={area} start={area} /> : <p role="status">{tr("loading")}</p>;
+  const { serial } = useAlerts();
+  return ready ? <Lab key={area + serial} start={area} /> : <p role="status">{tr("loading")}</p>;
 }
 function Nutrition({ profile }: { profile: Profile }) {
   const { t } = useLang(),
@@ -91,10 +93,15 @@ function Nutrition({ profile }: { profile: Profile }) {
     </>
   );
 }
+function CrewDot() {
+  const { items } = useAlerts();
+  return <Dot show={items.length > 0} />;
+}
 function TabIcon({ tab }: { tab: TabType }) {
   return (
-    <span className="bit-tab">
+    <span className="bit-tab relative">
       <Pixel name={tab} size={24} />
+      {tab === "lab" && <CrewDot />}
     </span>
   );
 }
@@ -142,7 +149,10 @@ export default function Home() {
     try {
       const reg = await navigator.serviceWorker?.getRegistration();
       const sub = await reg?.pushManager?.getSubscription();
-      if (sub) await sub.unsubscribe();
+      if (sub) {
+        if (profile) await notificationRequest("crew-off", profile.id, lang, sub).catch(() => {});
+        await sub.unsubscribe();
+      }
     } catch {}
     try {
       const result = await fetch("/api/auth/logout", { method: "POST" });

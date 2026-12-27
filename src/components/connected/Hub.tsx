@@ -6,6 +6,7 @@ import { copy, say, stages, type Key } from "@/lib/connected/copy";
 import { useLang } from "@/lib/i18n";
 import Sprite from "./Sprite";
 import MonthlyWrapped from "./MonthlyWrapped";
+import { CrewSignals } from "./CrewAlerts";
 import { crewText } from "@/lib/connected/crew";
 const Lab = dynamic(() => import("./Lab"));
 type Data = Record<string, unknown>;
@@ -182,37 +183,44 @@ export function Provider({
         },
       }}
     >
-      {children}
-      {ready && <MonthlyWrapped blocked={show || !!snap.session || evolved} />}
-      {evolved && !show && !snap.session && (
-        <button className="gb-notice" onClick={() => reveal(false)}>
-          <Sprite pose="joy" look={state} />
-          {tr("evolves")} · {stages[state.robot][lang][state.stage - 1]}
-        </button>
-      )}
-      {ready && (
-        <PlanNotice
-          profileId={profileId}
-          view={() => {
-            open("crew");
-            goLab();
-          }}
-        />
-      )}
-      {error && !show && (
-        <button role="alert" className="gb-notice" onClick={() => send("sync")}>
-          {tr(error)} · {tr("retry")}
-        </button>
-      )}
-      {show && (
-        <Lab
-          start="studio"
-          close={() => {
-            open(null);
-            setSkip(true);
-          }}
-        />
-      )}
+      <CrewSignals
+        open={() => {
+          open("crew");
+          goLab();
+        }}
+      >
+        {children}
+        {ready && <MonthlyWrapped blocked={show || !!snap.session || evolved} />}
+        {evolved && !show && !snap.session && (
+          <button className="gb-notice" onClick={() => reveal(false)}>
+            <Sprite pose="joy" look={state} />
+            {tr("evolves")} · {stages[state.robot][lang][state.stage - 1]}
+          </button>
+        )}
+        {ready && (
+          <PlanNotice
+            profileId={profileId}
+            view={() => {
+              open("crew");
+              goLab();
+            }}
+          />
+        )}
+        {error && !show && (
+          <button role="alert" className="gb-notice" onClick={() => send("sync")}>
+            {tr(error)} · {tr("retry")}
+          </button>
+        )}
+        {show && (
+          <Lab
+            start="studio"
+            close={() => {
+              open(null);
+              setSkip(true);
+            }}
+          />
+        )}
+      </CrewSignals>
     </Context.Provider>
   );
 }

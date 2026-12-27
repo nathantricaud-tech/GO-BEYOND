@@ -51,7 +51,7 @@ export default function ProgressHub({ profile, onWeightLogged }: { profile: Prof
       <div key={subTab} className="tab-transition">
         {subTab === "weight" && <WeightTracker profile={profile} onWeightLogged={onWeightLogged} />}
         {subTab === "rank" && <RankSection profileId={profile.id} />}
-        {subTab === "gallery" && <div className="gb-stack"><Collection/><GallerySection profileId={profile.id} /></div>}
+        {subTab === "gallery" && <Collection photos={<GallerySection key={profile.id} profileId={profile.id} />} />}
       </div>
     </div>
   );

@@ -126,8 +126,8 @@ export async function POST(req: NextRequest) {
     if (op === "memories")
       return (
         await db.query(
-          "SELECT id,kind,card,at FROM gb_memories WHERE profile_id=$1 AND id<$2 ORDER BY id DESC LIMIT 30",
-          [id, integer(b.before ?? 2147483647)],
+          "SELECT id,kind,card,at FROM gb_memories WHERE profile_id=$1 AND id<$2 AND ($3::text IS NULL OR kind=$3) ORDER BY id DESC LIMIT 30",
+          [id, integer(b.before ?? 2147483647), b.kind === "robot" || b.kind === "wrapped" ? b.kind : null],
         )
       ).rows;
     if (op === "history")

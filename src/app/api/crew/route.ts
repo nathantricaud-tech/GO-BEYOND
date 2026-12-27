@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
+import { pool } from "@/db";
+import { deliver } from "@/lib/gb-push";
+import { alert, inbox, dispatchCrew } from "@/lib/connected/alerts-db";
 import type { PoolClient } from "pg";
 import { action, Fault, integer, limited, requireThat, uuid } from "@/lib/connected/db";
 import { emblems, reactions } from "@/lib/connected/crew";
@@ -171,7 +174,12 @@ async function room(db: PoolClient, id: number, group: number) {
   return { members, posts, invited };
 }
 async function charge(db: PoolClient, { id }: { id: number }, b: Record<string, unknown>) {
-  if (["network", "room", "reminders", "enable", "uploads", "direct"].includes(limited(b.op, 24))) return;
+  if (
+    ["alerts", "readAlerts", "network", "room", "reminders", "enable", "uploads", "direct"].includes(
+      limited(b.op, 24),
+    )
+  )
+    return;
   const rate = await db.query(
     `INSERT INTO gb_limits(actor,bucket) SELECT profile_id,date_trunc('minute',now()) FROM gb_handles WHERE profile_id=$1
       ON CONFLICT(actor,bucket) DO UPDATE SET count=gb_limits.count+1 RETURNING count`,
@@ -181,13 +189,22 @@ async function charge(db: PoolClient, { id }: { id: number }, b: Record<string, 
   requireThat(rate.rows[0].count <= 30, 429);
 }
 export async function POST(req: NextRequest) {
-  return action(
+  const queued: number[] = [];
+  const response = await action(
     req,
     async (db, profile, b) => {
       const id = profile.id,
         op = limited(b.op, 24);
+      if (op === "alerts") return inbox(db, id);
+      if (op === "readAlerts") {
+        requireThat(Array.isArray(b.ids) && b.ids.length > 0 && b.ids.length <= 60);
+        const ids = b.ids.map((v) => integer(v));
+        await db.query("DELETE FROM gb_crew_alerts WHERE recipient=$1 AND id=ANY($2::int[])", [id, ids]);
+        return { ok: true };
+      }
       if (op === "network") return network(db, id);
-      if (["direct", "sendDirect", "deleteDirect", "reportDirect"].includes(op)) return direct(db, id, op, b);
+      if (["direct", "sendDirect", "deleteDirect", "reportDirect"].includes(op))
+        return direct(db, id, op, b, queued);
       if (op === "uploads" || op === "eraseUpload") {
         // List only the author's metadata. This also lets them erase a media file
         // after leaving the room, or after a report, without regaining room access.
@@ -284,10 +301,11 @@ export async function POST(req: NextRequest) {
           `INSERT INTO gb_links(sender,recipient)
       SELECT $1,profile_id FROM gb_handles h WHERE code=$2 AND profile_id<>$1 AND NOT EXISTS
       (SELECT 1 FROM gb_blocks WHERE (actor=$1 AND target=h.profile_id) OR (actor=h.profile_id AND target=$1))
-      ON CONFLICT DO NOTHING`,
+      ON CONFLICT DO NOTHING RETURNING recipient`,
           [id, limited(b.code, 16, 16)],
         );
         requireThat(invite.rowCount, 403);
+        await alert(db, queued, id, "friend", id, null, [invite.rows[0].recipient]);
       } else if (["accept", "remove", "block", "unblock"].includes(op)) {
         const other = integer(b.other);
         if (op === "accept") {
@@ -330,7 +348,7 @@ export async function POST(req: NextRequest) {
         );
         await db.query("INSERT INTO gb_members(crew,member) VALUES($1,$2)", [created.rows[0].id, id]);
         const group = created.rows[0].id;
-        await inviteGroup(db, id, group, b.friends ?? []);
+        await inviteGroup(db, id, group, b.friends ?? [], queued);
         return { ...(await network(db, id)), openGroup: group };
       } else if (op === "acceptGroup" || op === "declineGroup") {
         const group = integer(b.group);
@@ -363,7 +381,7 @@ export async function POST(req: NextRequest) {
         requireThat(access, 403);
         if (op === "inviteGroup" || op === "cancelInvite") {
           requireThat(access.creator === id, 403);
-          if (op === "inviteGroup") await inviteGroup(db, id, group, b.friends);
+          if (op === "inviteGroup") await inviteGroup(db, id, group, b.friends, queued);
           else
             await db.query("DELETE FROM gb_crew_invites WHERE crew=$1 AND invitee=$2", [
               group,
@@ -484,6 +502,10 @@ export async function POST(req: NextRequest) {
           VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
               [group, id, kind, body, card, parent, starts],
             );
+            if (kind !== "comment") {
+              const category = kind === "challenge" || kind === "plan" || kind === "session" ? kind : "chat";
+              await alert(db, queued, id, category, group, res.rows[0].id);
+            }
             if (file)
               await db.query("INSERT INTO gb_media(post,mime,bytes) VALUES($1,$2,$3)", [
                 res.rows[0].id,
@@ -534,4 +556,20 @@ export async function POST(req: NextRequest) {
     },
     charge,
   );
+  if (
+    response.ok &&
+    queued.length &&
+    process.env.GB_VAPID_PUBLIC &&
+    process.env.GB_VAPID_PRIVATE &&
+    process.env.VERCEL_ENV !== "preview"
+  ) {
+    after(async () => {
+      try {
+        await dispatchCrew(pool, queued, (device, body) => deliver(device, body, true));
+      } catch {
+        console.error("Crew notification delivery failed");
+      }
+    });
+  }
+  return response;
 }

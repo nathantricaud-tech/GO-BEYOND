@@ -1,4 +1,4 @@
-const CACHE = "go-beyond-connected-v8";
+const CACHE = "go-beyond-connected-v9";
 const CORE = ["/", "/manifest.json", "/manifest-en.json", "/icons/arcade-192.png", "/icons/arcade.svg"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE))));
 self.addEventListener("activate", (e) =>
@@ -49,7 +49,23 @@ self.addEventListener("fetch", (e) => {
   );
 });
 self.addEventListener("push", (event) => {
-  const { id, body, type, period } = event.data.json();
+  const { id, body, type, period, alert } = event.data.json();
+  if (type === "gb-crew" && Number.isSafeInteger(alert)) {
+    event.waitUntil(
+      (async () => {
+        await self.registration.showNotification("GO BEYOND · Crew", {
+          body,
+          icon: "/icons/arcade-192.png",
+          tag: "gb-crew",
+          data: { type, alert },
+        });
+        const clients = await self.clients.matchAll({ type: "window" });
+        for (const client of clients)
+          if (client.visibilityState === "visible") client.postMessage({ type, alert });
+      })(),
+    );
+    return;
+  }
   const monthly = type === "gb-wrapped" && /^20\d\d-(0[1-9]|1[0-2])$/.test(period);
   event.waitUntil(
     (async () => {
@@ -68,11 +84,18 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const { id, body, type } = event.notification.data;
+  const { id, body, type, alert } = event.notification.data;
   event.waitUntil(
     (async () => {
       const pages = await self.clients.matchAll({ type: "window" });
       const page = pages.find((c) => new URL(c.url).pathname === "/");
+      if (type === "gb-crew") {
+        if (page) {
+          await page.focus();
+          page.postMessage({ type: "gb-crew-open", alert });
+        } else await self.clients.openWindow("/?crew=1");
+        return;
+      }
       if (page) {
         await page.focus();
         page.postMessage(type === "gb-wrapped" ? { type } : { type: "gb-reminder", body });

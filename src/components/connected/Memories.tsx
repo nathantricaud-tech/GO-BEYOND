@@ -362,13 +362,48 @@ export function MonthlyDialog({ data, close }: { data: MonthlyRecap; close: () =
   );
 }
 
-export function Collection() {
+type Filter = "all" | "robot" | "wrapped" | "photos";
+export function Collection({ photos }: { photos?: React.ReactNode }) {
+  const { tr } = useCopy();
+  const { state } = useHub();
+  const [kind, pick] = useState<Filter>("all");
+  const filters: Filter[] = photos ? ["all", "photos", "robot", "wrapped"] : ["all", "robot", "wrapped"];
+  return (
+    <div className="gb-stack">
+      <section className="gb-collection gb-stack">
+        <div className="gb-gallery-heading">
+          <h3>Go Beyond Gallery</h3>
+          {photos && (
+            <button
+              className="gb-btn"
+              aria-label={tr("arcade")}
+              onClick={() => window.dispatchEvent(new Event("gb-arcade"))}
+            >
+              <Sprite look={state} size={38} />
+              {tr("arcade")}
+            </button>
+          )}
+        </div>
+        <div className="gb-tabs gb-filters">
+          {filters.map((k) => (
+            <button key={k} aria-pressed={kind === k} onClick={() => pick(k)}>
+              {tr(k === "wrapped" ? "cards" : k)}
+            </button>
+          ))}
+        </div>
+        {kind !== "photos" && <MemoryList key={kind} kind={kind} showEmpty={!photos || kind !== "all"} />}
+      </section>
+      {(kind === "all" || kind === "photos") && photos}
+    </div>
+  );
+}
+
+function MemoryList({ kind, showEmpty }: { kind: Exclude<Filter, "photos">; showEmpty: boolean }) {
   const { read } = useHub(),
     { tr, lang } = useCopy();
   const [list, set] = useState<Memory[] | null>(null),
     [failed, fail] = useState(false);
-  const [kind, pick] = useState<"all" | "robot" | "wrapped">("all"),
-    [cursor, next] = useState<number | null>(null);
+  const [cursor, next] = useState<number | null>(null);
   const [pending, confirm] = useState<number | null>(null),
     [working, wait] = useState(false),
     [removed, mark] = useState(false);
@@ -389,7 +424,7 @@ export function Collection() {
   }
   useEffect(() => {
     let active = true;
-    read<Memory[]>("memories")
+    read<Memory[]>("memories", { kind })
       .then((data) => {
         if (active) {
           set(data);
@@ -400,24 +435,16 @@ export function Collection() {
     return () => {
       active = false;
     };
-  }, [read]);
+  }, [read, kind]);
   return (
-    <section className="gb-collection gb-stack">
-      <h3>Go Beyond Gallery</h3>
+    <>
       {removed && <small role="status">{tr("removedCapture")}</small>}
-      <div className="gb-tabs">
-        {(["all", "robot", "wrapped"] as const).map((k) => (
-          <button key={k} aria-pressed={kind === k} onClick={() => pick(k)}>
-            {tr(k === "wrapped" ? "cards" : k)}
-          </button>
-        ))}
-      </div>
       {failed ? (
         <p role="alert">{tr("failed")}</p>
       ) : !list ? (
         <p>{tr("loading")}</p>
-      ) : !list.some((m) => kind === "all" || m.kind === kind) ? (
-        <p>{tr("noCards")}</p>
+      ) : showEmpty && !list.length ? (
+        <p>{tr(kind === "robot" ? "noRobots" : kind === "wrapped" ? "noWrapped" : "noCards")}</p>
       ) : null}
       {list
         ?.filter((m) => kind === "all" || m.kind === kind)
@@ -461,7 +488,7 @@ export function Collection() {
             wait(true);
             fail(false);
             try {
-              const data = await read<Memory[]>("memories", { before: cursor });
+              const data = await read<Memory[]>("memories", { before: cursor, kind });
               set(list.concat(data));
               next(data.length === 30 ? data[29].id : null);
             } catch {
@@ -474,7 +501,7 @@ export function Collection() {
           {tr("more")}
         </button>
       )}
-    </section>
+    </>
   );
 }
 export default function Memories() {

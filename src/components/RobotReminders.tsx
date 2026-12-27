@@ -8,7 +8,7 @@ import { useHub } from "./connected/Hub";
 import { localAlertKey } from "@/lib/connected/monthly";
 import { say, copy } from "@/lib/connected/copy";
 
-async function request(action: string, profileId: number, lang: string, device?: PushSubscription) {
+export async function notificationRequest(action: string, profileId: number, lang: string, device?: PushSubscription) {
   const res = await fetch("/api/reminders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -53,7 +53,7 @@ export function RobotReminders({ profileId }: { profileId: number }) {
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
-        const data = await request("sync", profileId, lang, sub);
+        const data = await notificationRequest("sync", profileId, lang, sub);
         if (active) setEnabled(data.enabled);
       }
     }
@@ -79,11 +79,10 @@ export function RobotReminders({ profileId }: { profileId: number }) {
           setExample(-1);
           return;
         }
-        await request("off", profileId, lang);
+        await notificationRequest("off", profileId, lang);
         setEnabled(false);
         setExample(-1);
-        const reg = await navigator.serviceWorker.getRegistration();
-        await (await reg?.pushManager.getSubscription())?.unsubscribe();
+        // The browser subscription can still be used by separately enabled Crew alerts.
         return;
       }
       if ((await Notification.requestPermission()) !== "granted") {
@@ -107,7 +106,7 @@ export function RobotReminders({ profileId }: { profileId: number }) {
       const sub =
         (await reg.pushManager.getSubscription()) ??
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-      await request("on", profileId, lang, sub);
+      await notificationRequest("on", profileId, lang, sub);
       try {
         localStorage.removeItem(localAlertKey(profileId));
       } catch {}

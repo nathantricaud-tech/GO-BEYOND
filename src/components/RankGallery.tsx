@@ -52,6 +52,7 @@ interface RankData {
 
 interface Photo {
   id: number;
+  rev: string;
   photoData: string;
   monthKey: string;
   note: string | null;
@@ -386,6 +387,19 @@ export function GallerySection({ profileId }: { profileId: number }) {
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [viewerPhoto, setViewerPhoto] = useState<Photo | null>(null);
+  const [confirming, ask] = useState(false);
+  const [deleting, lock] = useState(false);
+  const [notice, notify] = useState<"removedPhoto" | "changedPhoto" | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const tr = copy(lang);
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    el.showModal();
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { el.close(); document.body.style.overflow = before; };
+  }, [viewerPhoto, preview]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentMonthKey = new Date().toISOString().slice(0, 7);
@@ -405,6 +419,37 @@ export function GallerySection({ profileId }: { profileId: number }) {
   }, [profileId]);
 
   useEffect(() => { void Promise.resolve().then(fetchPhotos); }, [fetchPhotos]);
+
+  function view(photo: Photo | null, prompt = false) {
+    if (deleting || uploading) return;
+    ask(prompt);
+    notify(null);
+    fail(false);
+    setViewerPhoto(photo);
+  }
+
+  async function remove() {
+    if (!viewerPhoto || !confirming || deleting) return;
+    const {id,rev} = viewerPhoto;
+    lock(true);
+    fail(false);
+    try {
+      const res = await fetch("/api/gallery", {
+        method: "DELETE", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({profileId,id,rev})
+      });
+      if (res.status === 409) {
+        setViewerPhoto(null);
+        notify("changedPhoto");
+        await fetchPhotos();
+        return;
+      }
+      if (!res.ok || (await res.json()).removed !== id) throw Error();
+      setPhotos(items => items.filter(p => p.id !== id));
+      setViewerPhoto(null);
+      notify("removedPhoto");
+    } catch { fail(true); } finally { lock(false); }
+  }
 
   function resizeImage(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -438,6 +483,7 @@ export function GallerySection({ profileId }: { profileId: number }) {
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = ""; notify(null);
     try{setPreview(await resizeImage(file));fail(false)}catch{fail(true)}
   }
 
@@ -461,9 +507,10 @@ export function GallerySection({ profileId }: { profileId: number }) {
   if (loading) return <div className="skeleton h-64 rounded-3xl" />;
 
   return (
-    <div className="space-y-5">
+    <div className="gb-photos space-y-5">
+      {notice && <p role="status">{tr(notice)}</p>}
       <div className="glass-strong rounded-3xl p-6 text-center">
-        {failed&&<button role="alert" onClick={fetchPhotos}>{copy(lang)("failed")}</button>}
+        {failed && !viewerPhoto && <button role="alert" onClick={fetchPhotos}>{copy(lang)("failed")}</button>}
         <span className="text-3xl block mb-2">📸</span>
         <h3 className="text-white font-semibold mb-1">{ui(lang,"RankGallery.photo_of_the_month")}</h3>
         <p className="text-gray-400 text-sm mb-4">
@@ -471,7 +518,7 @@ export function GallerySection({ profileId }: { profileId: number }) {
             ? (ui(lang,"RankGallery.you_already_added_your_photo_for"))
             : (ui(lang,"RankGallery.unlock_this_month_s_progress_photo"))}
         </p>
-        <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handleFileSelect} className="hidden" />
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
         <button
           onClick={() => fileInputRef.current?.click()}
           className="px-6 py-3 rounded-xl bg-gradient-to-r from-primary-500 to-primary-600 text-white font-medium active:scale-95 transition-transform"
@@ -481,12 +528,14 @@ export function GallerySection({ profileId }: { profileId: number }) {
       </div>
 
       {preview && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={() => setPreview(null)}>
+        <dialog ref={dialog} className="gb-photo-view" aria-label={ui(lang,"RankGallery.preview")}
+          onCancel={e=>{e.preventDefault(); if(!uploading)setPreview(null)}}
+          onClick={()=>{if(!uploading)setPreview(null)}}>
           <div className="glass-strong rounded-3xl p-5 max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
             {failed&&<p role="alert">{copy(lang)("error")}</p>}
             <NextImage unoptimized width={900} height={900} style={{height:"auto"}} src={preview} alt={ui(lang,"RankGallery.preview")} className="w-full rounded-2xl mb-4 max-h-80 object-cover" />
             <div className="flex gap-3">
-              <button onClick={() => setPreview(null)} className="flex-1 py-3 rounded-xl glass text-gray-300">{ui(lang,"RankGallery.cancel")}</button>
+              <button disabled={uploading} onClick={() => setPreview(null)} className="flex-1 py-3 rounded-xl glass text-gray-300">{ui(lang,"RankGallery.cancel")}</button>
               <button
                 onClick={confirmUpload}
                 disabled={uploading}
@@ -496,17 +545,32 @@ export function GallerySection({ profileId }: { profileId: number }) {
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
       {viewerPhoto && (
-        <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={() => setViewerPhoto(null)}>
-          <div className="max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-3">
-              <p className="text-white font-medium">{monthLabel(viewerPhoto.monthKey, lang)}</p>
-              <button onClick={() => setViewerPhoto(null)} className="w-9 h-9 rounded-full bg-white/10 text-white flex items-center justify-center">✕</button>
+        <dialog ref={dialog} className="gb-photo-view" aria-label={monthLabel(viewerPhoto.monthKey,lang)}
+          onCancel={e=>{e.preventDefault(); view(null)}} onClick={() => view(null)}>
+          <div className="gb-stack" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center">
+              <strong>{monthLabel(viewerPhoto.monthKey, lang)}</strong>
+              <button className="gb-btn" disabled={deleting} aria-label={tr("close")} onClick={() => view(null)}>✕</button>
             </div>
-            <button className="gb-btn" onClick={async()=>{
+            <NextImage unoptimized width={900} height={900} src={viewerPhoto.photoData} alt={monthLabel(viewerPhoto.monthKey, lang)} className="w-full rounded-xl object-contain max-h-[45dvh]" />
+            {failed && <p role="alert">{tr("error")}</p>}
+            {confirming ? (
+              <>
+                <p>{tr("removePhotoConfirm")}</p>
+                <div className="gb-row">
+                  <button disabled={deleting} className="gb-btn" onClick={()=>{ask(false);fail(false)}}>{tr("cancel")}</button>
+                  <button disabled={deleting} className="gb-btn gb-danger" onClick={remove}>
+                    {tr(deleting?"loading":"deleteNow")}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="gb-row">
+                <button className="gb-btn" onClick={async()=>{
               if(!confirm(copy(lang)("sharePhoto")))return;
               try{
                 const blob=await (await fetch(viewerPhoto.photoData)).blob();
@@ -514,10 +578,12 @@ export function GallerySection({ profileId }: { profileId: number }) {
                 if(navigator.canShare?.({files}))await navigator.share({files});
                 else{const a=document.createElement("a");a.href=viewerPhoto.photoData;a.download="go-beyond.jpg";a.click()}
               }catch(e){if(!(e instanceof DOMException&&e.name==="AbortError"))fail(true)}
-            }}>{copy(lang)("share")}</button>
-            <NextImage unoptimized width={900} height={900} style={{height:"auto"}} src={viewerPhoto.photoData} alt={monthLabel(viewerPhoto.monthKey, lang)} className="w-full rounded-2xl" />
+                }}>{tr("share")}</button>
+                <button className="gb-btn gb-danger" onClick={()=>ask(true)}>{tr("deletePhoto")}</button>
+              </div>
+            )}
           </div>
-        </div>
+        </dialog>
       )}
 
       <div>
@@ -530,15 +596,19 @@ export function GallerySection({ profileId }: { profileId: number }) {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {photos.map((p) => (
+              <div key={p.id} className="grid gap-1">
               <button
-                key={p.id}
-                onClick={() => setViewerPhoto(p)}
+                onClick={() => view(p)}
                 className="relative aspect-square rounded-2xl overflow-hidden group card-hover"
               >
                 <NextImage unoptimized width={900} height={900} src={p.photoData} alt={monthLabel(p.monthKey, lang)} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
                 <span className="absolute bottom-2 left-2 text-[11px] text-white font-medium">{monthLabel(p.monthKey, lang)}</span>
               </button>
+              <button className="gb-btn gb-danger" onClick={()=>view(p,true)}>
+                {tr("deletePhoto")}
+              </button>
+              </div>
             ))}
           </div>
         )}

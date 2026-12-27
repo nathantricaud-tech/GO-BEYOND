@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useHub, useCopy, post } from "./Hub";
 import { crewText, type Thread, type Link } from "@/lib/connected/crew";
+import { useAlerts, useViewed } from "./CrewAlerts";
 import Sprite from "./Sprite";
 
 export function useWords() {
@@ -87,6 +88,12 @@ export function Direct({ friend }: { friend: Link }) {
   const [thread, set] = useState<Thread | null>(null),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const { items } = useAlerts();
+  useViewed(
+    items.filter(
+      (a) => a.kind === "direct" && a.topic === friend.id && thread?.items.some((m) => m.id === a.source),
+    ),
+  );
   const [limit, extend] = useState(1);
   const pending = useRef<{ nonce: string; body: string } | null>(null);
   const epoch = useRef(0),

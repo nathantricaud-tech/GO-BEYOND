@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ui } from "@/lib/ui-copy";
 import { useHub, useCopy } from "./Hub";
+import { Dot, useAlerts } from "./CrewAlerts";
 import { robots, palettes, items, catalog, seasonal, equip, type Item } from "@/lib/connected/model";
 import { objects, labels, say, stages } from "@/lib/connected/copy";
 import { RANKS, translateRankName } from "@/lib/ranks";
@@ -16,6 +17,7 @@ export default function Lab({ start, close }: { start: Page; close?: () => void 
     { tr, lang } = useCopy();
   const ref = useRef<HTMLDialogElement>(null);
   const [area, set] = useState(start);
+  const { items: alerts } = useAlerts();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -62,6 +64,7 @@ export default function Lab({ start, close }: { start: Page; close?: () => void 
                 }}
               >
                 {tr(a)}
+                {a === "crew" && <Dot show={alerts.length > 0} />}
               </button>
             ))}
           </div>

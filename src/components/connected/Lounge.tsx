@@ -7,6 +7,8 @@ import { compress } from "@/lib/connected/media";
 import { translateExercise } from "@/lib/exercise-i18n";
 import { exercises } from "@/lib/exercises-db";
 import { CardView, type Memory } from "./Memories";
+import { lane, type Lane } from "@/lib/connected/alerts";
+import { Dot, useAlerts, useViewed } from "./CrewAlerts";
 import { Composer, Stream, useWords } from "./Chat";
 import { SessionShare } from "./Sharing";
 import Sprite from "./Sprite";
@@ -208,10 +210,10 @@ function Planner({ busy, run, close }: { busy: boolean; run: Run; close: () => v
   );
 }
 
-export default function Lounge(props: Props) {
+export default function Lounge(props: Props & { initial: Lane }) {
   const { room, group, run, busy } = props;
   const w = useWords();
-  const [tab, pick] = useState<"chats" | "challenges" | "sessions">("chats"),
+  const [tab, pick] = useState<Lane>(props.initial),
     [attach, toggle] = useState(false),
     [plan, create] = useState(false);
   const posts = room.posts.filter(
@@ -223,6 +225,9 @@ export default function Lounge(props: Props) {
           ? p.kind === "challenge"
           : ["plan", "session"].includes(p.kind)),
   );
+  const { items } = useAlerts();
+  const alerts = items.filter((a) => a.topic === group.id && lane(a.kind));
+  useViewed(alerts.filter((a) => lane(a.kind) === tab && posts.some((p) => p.id === a.source)));
   const display = () => posts.map((p) => <Entry key={p.id} {...props} p={p} />);
   return (
     <>
@@ -251,6 +256,7 @@ export default function Lounge(props: Props) {
             }}
           >
             {w(k)}
+            <Dot show={alerts.some((a) => lane(a.kind) === k)} />
           </button>
         ))}
       </div>
