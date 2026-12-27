@@ -56,6 +56,7 @@ try {
     await sql("migrations/001_connected.sql");
     await sql("migrations/002_crew.sql");
     await sql("migrations/003_crew_chat.sql");
+    await sql("migrations/004_crew_alerts.sql");
     assert.deepEqual(await snapshot(), before);
     console.log("Pass", pass, "legacy tables unchanged:", tables.length);
   }

@@ -124,3 +124,102 @@ test("service worker opens the app without putting personal information in URLs"
   await run("notificationclick", { notification: { ...notes[1], close() {} } });
   assert.deepEqual(opened, ["/", "/?robot=3"]);
 });
+
+test("Crew device delivery is opt-in, private, coalesced and respects withdrawal", async () => {
+  const { dispatchCrew } = requireFile("../src/lib/connected/alerts-db");
+  const url = new URL(process.env.DATABASE_URL);
+  assert.equal(process.env.GB_TEST_DB, "disposable");
+  assert(["localhost", "127.0.0.1"].includes(url.hostname));
+  assert.match(url.pathname, /^\/gb_connected_test\d*$/);
+  const db = new Client({ connectionString: url.href });
+  await db.connect();
+  const sent = [];
+  const send = async (d, payload) => {
+    sent.push(JSON.parse(payload));
+    return 201;
+  };
+  try {
+    await db.query("BEGIN");
+    const [a, b] = [81, 82];
+    await db.query(
+      "CREATE TEMP TABLE gb_direct_messages (LIKE public.gb_direct_messages INCLUDING ALL) ON COMMIT DROP",
+    );
+    await db.query(
+      "CREATE TEMP TABLE gb_crew_alerts (LIKE public.gb_crew_alerts INCLUDING ALL) ON COMMIT DROP",
+    );
+    await db.query(
+      "CREATE TEMP TABLE gb_crew_devices (LIKE public.gb_crew_devices INCLUDING ALL) ON COMMIT DROP",
+    );
+    await db.query("CREATE TEMP TABLE gb_blocks (LIKE public.gb_blocks INCLUDING ALL) ON COMMIT DROP");
+    const d = (
+      await db.query(
+        "INSERT INTO gb_direct_messages(sender,recipient,nonce,body) VALUES($1,$2,gen_random_uuid(),'private test') RETURNING id",
+        [a, b],
+      )
+    ).rows[0].id;
+    const note = (
+      await db.query(
+        "INSERT INTO gb_crew_alerts(recipient,kind,topic,actor,source) VALUES($1,'direct',$2,$2,$3) ON CONFLICT(recipient,kind,topic) DO UPDATE SET source=excluded.source RETURNING id",
+        [b, a, d],
+      )
+    ).rows[0].id;
+    await dispatchCrew(db, [note], send);
+    assert.equal(sent.length, 0);
+    await db.query(
+      "INSERT INTO gb_crew_devices(profile_id,endpoint,keys,lang) VALUES ($1,'fake-device','{}','fr'),($1,'phone','{}','en')",
+      [b],
+    );
+    await dispatchCrew(db, [note], send);
+    await dispatchCrew(db, [note], send);
+    assert.equal(sent.length, 2);
+    assert(
+      sent.every(
+        (m) =>
+          m.type === "gb-crew" &&
+          m.alert === note &&
+          !m.body.includes("private test") &&
+          Object.keys(m).length === 3,
+      ),
+    );
+    assert(sent.some((m) => m.body.includes("privé")) && sent.some((m) => m.body.includes("private")));
+    await db.query("UPDATE gb_crew_devices SET last_push=null");
+    await db.query("UPDATE gb_direct_messages SET hidden=true WHERE id=$1", [d]);
+    await dispatchCrew(db, [note], send);
+    assert.equal(sent.length, 2);
+    await db.query("UPDATE gb_direct_messages SET hidden=false WHERE id=$1", [d]);
+    await dispatchCrew(db, [note], async () => 410);
+    assert.equal((await db.query("SELECT * FROM gb_crew_devices")).rowCount, 0);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.end();
+  }
+});
+
+test("Crew push and tap use a generic notification and always open Crew without identities in URLs", async () => {
+  const handlers = {},
+    notes = [],
+    opened = [],
+    messages = [];
+  const page = {
+    url: "https://example.invalid/",
+    visibilityState: "visible",
+    focus: async () => {},
+    postMessage: (m) => messages.push(m.type),
+  };
+  const self = {
+    addEventListener: (name, fn) => (handlers[name] = fn),
+    registration: { showNotification: async (t, n) => notes.push(n) },
+    clients: { matchAll: async () => [page], openWindow: async (url) => opened.push(url) },
+  };
+  runInNewContext(readFileSync("public/sw.js", "utf8"), { self, URL });
+  const invoke = (name, arg) => new Promise((resolve) => handlers[name]({ ...arg, waitUntil: resolve }));
+  await invoke("push", { data: { json: () => ({ type: "gb-crew", alert: 12, body: "Group invite" }) } });
+  assert.equal(notes[0].tag, "gb-crew");
+  assert(!notes[0].data.body);
+  const notification = { ...notes[0], close() {} };
+  await invoke("notificationclick", { notification });
+  assert.deepEqual(messages, ["gb-crew", "gb-crew-open"]);
+  self.clients.matchAll = async () => [];
+  await invoke("notificationclick", { notification });
+  assert.deepEqual(opened, ["/?crew=1"]);
+});

@@ -793,3 +793,107 @@ test("session shares keep private fields out and capture deletion only touches t
   assert.deepEqual((await b.crew("network")).links[0].received, capture.card);
   assert.equal((await a.connected("history"))[0].count, 1);
 });
+
+test("photo deletion requires ownership and a current version and preserves other gallery items", async () => {
+  const a = await account("nova"),
+    b = await account("sylve");
+  const save = (value) =>
+    call("gallery", { profileId: a.id, photoData: "data:image/png;base64," + value }, a.cookie);
+  const load = () =>
+    call("gallery?profileId=" + a.id, null, a.cookie)
+      .then((r) => r.json())
+      .then((d) => d.photos);
+  const del = (p, cookie, status, profileId = a.id) =>
+    call("gallery", { id: p.id, rev: p.rev, profileId }, cookie, status, "DELETE");
+  await a.connected("sync");
+  await a.connected("memory");
+  const period = utcDay().slice(0, 7);
+  const sid = (await a.connected("start", { plan: "" })).session.id;
+  await a.connected("log", { sessionId: sid, exercise: "c1", mode: "reps", sets: 1, reps: "5" });
+  await a.connected("finish", { sessionId: sid });
+  await a.connected("memory", { period });
+  const cards = await a.connected("memories");
+  assert.deepEqual(
+    (await a.connected("memories", { kind: "robot" })).map((c) => c.kind),
+    ["robot"],
+  );
+  assert.deepEqual(
+    (await a.connected("memories", { kind: "wrapped" })).map((c) => c.kind),
+    ["wrapped"],
+  );
+  await save("AQID");
+  const [old] = await load();
+  assert(old.rev);
+  await del(old, b.cookie, 403);
+  await del(old, b.cookie, 409, b.id);
+  await del({ ...old, rev: null }, a.cookie, 400);
+  await del(old, null, 403);
+  await save("BAUG");
+  await del(old, a.cookie, 409);
+  const [fresh] = await load();
+  assert.equal(old.id, fresh.id);
+  assert.notEqual(old.rev, fresh.rev);
+  await testQuery(
+    "INSERT INTO progress_photos(profile_id,month_key,photo_data) VALUES ($1,'2020-03','data:image/png;base64,BgM=')",
+    [a.id],
+  );
+  await del(fresh, a.cookie, 200);
+  await del(fresh, a.cookie, 409);
+  assert.deepEqual(
+    (await load()).map((p) => p.monthKey),
+    ["2020-03"],
+  );
+  assert.deepEqual(await a.connected("memories"), cards);
+});
+
+test("crew alerts are private, deduplicated and invalidated on read, cancellation, blocks and leaving", async () => {
+  const [a, b, c] = await players();
+  const read = (who) => who.crew("alerts");
+  const kinds = async (who) => (await read(who)).map((i) => i.kind);
+  await a.crew("invite", { code: b.code });
+  assert.deepEqual(await kinds(b), ["friend"]);
+  assert.deepEqual(await kinds(a), []);
+  await c.crew("alerts", { profileId: b.id }, 403);
+  await b.crew("accept", { other: a.id });
+  assert.deepEqual(await kinds(b), []);
+  const send = { body: "Good morning", other: b.id, nonce: randomUUID() };
+  await a.crew("sendDirect", send);
+  const note = (await read(b))[0];
+  assert.deepEqual(Object.keys(note).sort(), ["id", "kind", "source", "topic"]);
+  assert.equal(note.topic, a.id);
+  assert.equal(note.kind, "direct");
+  await a.crew("sendDirect", send);
+  assert.deepEqual(await read(b), [note]);
+  await c.crew("readAlerts", { ids: [note.id] });
+  assert.deepEqual(await read(b), [note]);
+  await a.crew("sendDirect", { ...send, nonce: randomUUID() });
+  await b.crew("readAlerts", { ids: [note.id] });
+  assert.deepEqual(await kinds(b), ["direct"]);
+  await b.crew("direct", { other: a.id });
+  assert.deepEqual(await read(b), []);
+  const group = (await a.crew("create", { title: "Sky", emblem: "✦", friends: [b.id] })).openGroup;
+  assert.deepEqual(await kinds(b), ["invite"]);
+  await a.crew("cancelInvite", { group, other: b.id });
+  assert.deepEqual(await kinds(b), []);
+  await a.crew("inviteGroup", { group, friends: [b.id] });
+  await b.crew("acceptGroup", { group });
+  await a.crew("publish", { group, kind: "chat", body: "Morning" });
+  await a.crew("publish", { group, kind: "challenge", mode: "looks" });
+  await a.crew("publish", {
+    group,
+    kind: "plan",
+    list: ["c1"],
+    starts: new Date(Date.now() + 3600000).toISOString(),
+  });
+  assert.deepEqual(await kinds(b), ["plan", "challenge", "chat"]);
+  assert.deepEqual(await kinds(a), []);
+  assert.deepEqual(await kinds(c), []);
+  const [plan] = await read(b);
+  await b.crew("readAlerts", { ids: [plan.id] });
+  assert.deepEqual(await kinds(b), ["challenge", "chat"]);
+  await b.crew("leave", { group });
+  assert.deepEqual(await kinds(b), []);
+  await a.crew("sendDirect", { ...send, nonce: randomUUID() });
+  await b.crew("block", { other: a.id });
+  assert.deepEqual(await kinds(b), []);
+});

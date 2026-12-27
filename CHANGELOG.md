@@ -2,6 +2,20 @@
 
 Go further. Together.
 
+## 3.3.1 · Français
+
+- Les filtres Tout, Photos, Robots et Cartes s’appliquent à toute la galerie. La prise de photo et l’historique personnel apparaissent uniquement dans Tout et Photos.
+- On peut supprimer une photo depuis sa miniature ou l’image ouverte après confirmation. Le serveur vérifie le propriétaire et la version de la photo. Une image remplacée sur un autre appareil est protégée. L’original du téléphone reste intact.
+- Une cloche dans RoboLab → Équipe permet de régler les alertes dans l’appli et d’activer séparément les notifications sur chaque appareil compatible. Les messages, demandes d’amis, invitations, défis et séances des groupes sont pris en charge. Les alertes externes ne contiennent ni nom ni contenu privé. Sur iPhone, utiliser Go Beyond depuis l’écran d’accueil et autoriser les notifications.
+- Deux tables supplémentaires gèrent les alertes en attente et les appareils inscrits. Les rappels du robot restent indépendants.
+
+## 3.3.1 · English
+
+- All, Photos, Robots and Cards now filter the entire gallery. Monthly photos and personal photo history appear only under All and Photos.
+- Delete an uploaded photo from a thumbnail or the viewer after confirmation. Ownership and version checks protect photos replaced on a different device. Your phone’s original stays intact.
+- Use the bell in RoboLab → Crew to manage in-app alerts and opt into notifications per compatible device. Alerts cover messages, requests, invitations, challenges and group sessions. Lock-screen messages contain no names or private content. On iPhone, launch the app from the Home Screen and allow notifications.
+- Two new tables store pending alerts and device subscriptions separately from robot reminders.
+
 ## 3.3 · Français
 
 - Dans RoboLab → Équipe, ajoute un ami avec son code. Après acceptation, ouvre son profil puis choisis « Message » pour discuter en privé. Un point signale les nouveaux messages.
@@ -48,6 +62,6 @@ Go further. Together.
 
 ## Maintenance
 
-Run `npm ci`, `npm run typecheck -- --incremental false`, `npm run lint` and `npm run build` with a configured database and session secret. Keep credentials outside version control. The Vercel release build applies the three additive SQL files in one transaction on the intended project. In case of failure the build stops. Roll back by restoring the previous ready deployment in Vercel. Keep the new tables for a later upgrade.
+Run `npm ci`, `npm run typecheck -- --incremental false`, `npm run lint` and `npm run build` with a configured database and session secret. Keep credentials outside version control. The Vercel release build applies the four additive SQL files in one transaction on the intended project. In case of failure the build stops. Roll back by restoring the previous ready deployment in Vercel. Keep the new tables for a later upgrade.
 
-Run integration tests only on a dedicated, disposable loopback database. See `tests/database.mjs`, `tests/connected.mjs`, `tests/monthly.mjs`, `tests/monthly.py`, `tests/session.py` and `tests/mobile.py`.
+Run integration tests only on a dedicated, disposable loopback database. See `tests/database.mjs`, `tests/connected.mjs`, `tests/monthly.mjs`, `tests/monthly.py`, `tests/session.py`, `tests/mobile.py` and `tests/alerts.py`.
