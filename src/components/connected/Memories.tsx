@@ -368,14 +368,32 @@ export function Collection() {
   const [list, set] = useState<Memory[] | null>(null),
     [failed, fail] = useState(false);
   const [kind, pick] = useState<"all" | "robot" | "wrapped">("all"),
-    [next, more] = useState(false);
+    [cursor, next] = useState<number | null>(null);
+  const [pending, confirm] = useState<number | null>(null),
+    [working, wait] = useState(false),
+    [removed, mark] = useState(false);
+  async function erase(id: number) {
+    if (working || pending !== id) return;
+    wait(true);
+    fail(false);
+    try {
+      await read("deleteCapture", { memory: id });
+      set((rows) => rows?.filter((item) => item.id !== id) ?? null);
+      confirm(null);
+      mark(true);
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
   useEffect(() => {
     let active = true;
     read<Memory[]>("memories")
       .then((data) => {
         if (active) {
           set(data);
-          more(data.length === 30);
+          next(data.length === 30 ? data[29].id : null);
         }
       })
       .catch(() => fail(true));
@@ -386,6 +404,7 @@ export function Collection() {
   return (
     <section className="gb-collection gb-stack">
       <h3>Go Beyond Gallery</h3>
+      {removed && <small role="status">{tr("removedCapture")}</small>}
       <div className="gb-tabs">
         {(["all", "robot", "wrapped"] as const).map((k) => (
           <button key={k} aria-pressed={kind === k} onClick={() => pick(k)}>
@@ -407,18 +426,48 @@ export function Collection() {
             <small>{new Date(m.at).toLocaleDateString(lang)}</small>
             <CardView card={m.card} controls />
             <FriendCard memory={m.id} />
+            {m.kind === "robot" &&
+              (pending === m.id ? (
+                <div className="gb-stack gb-quote">
+                  <p>{tr("confirmCapture")}</p>
+                  <div className="gb-row">
+                    <button className="gb-btn" disabled={working} onClick={() => confirm(null)}>
+                      {tr("cancel")}
+                    </button>
+                    <button className="gb-btn gb-danger" disabled={working} onClick={() => erase(m.id)}>
+                      {tr("deleteCapture")}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  className="gb-btn gb-danger"
+                  disabled={working}
+                  onClick={() => {
+                    mark(false);
+                    confirm(m.id);
+                  }}
+                >
+                  {tr("deleteCapture")}
+                </button>
+              ))}
           </div>
         ))}
-      {next && list && (
+      {cursor && list && (
         <button
           className="gb-btn"
+          disabled={working}
           onClick={async () => {
+            wait(true);
+            fail(false);
             try {
-              const data = await read<Memory[]>("memories", { before: list[list.length - 1].id });
+              const data = await read<Memory[]>("memories", { before: cursor });
               set(list.concat(data));
-              more(data.length === 30);
+              next(data.length === 30 ? data[29].id : null);
             } catch {
               fail(true);
+            } finally {
+              wait(false);
             }
           }}
         >

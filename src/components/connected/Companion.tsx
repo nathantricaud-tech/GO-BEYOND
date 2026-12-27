@@ -4,6 +4,7 @@ import { useCopy, useHub } from "./Hub";
 import { activeMs, clock } from "@/lib/connected/time";
 import { say } from "@/lib/connected/copy";
 import Sprite from "./Sprite";
+import { SessionShare } from "./Sharing";
 
 export function trainingPose(elapsed: number) {
   const phase = Math.max(0, elapsed) % 18000;
@@ -24,11 +25,13 @@ export default function Companion({ plan, hidden }: { plan?: string; hidden?: bo
   const paused = session?.paused;
   const elapsed = session ? activeMs(session, tick) : 0;
   const pose = session ? (paused ? "breathe" : trainingPose(elapsed)) : done ? "joy" : "wave";
+  const [finished, remember] = useState<string | null>(null);
   const [compact, shrink] = useState(false);
   const expanded = !!(session || done) && !compact && state.motion !== "off";
   async function act(op: string) {
     if (await send(op, { sessionId: session?.id ?? null, plan: plan ?? "" })) {
       if (op === "start" || op === "finish") shrink(false);
+      remember(op === "finish" && session?.count ? session.id : null);
       celebrate(op === "finish");
       set(Date.now());
     }
@@ -71,6 +74,7 @@ export default function Companion({ plan, hidden }: { plan?: string; hidden?: bo
           <p>{say(state.robot, lang, paused ? 3 : session ? 2 : done ? 4 : 1)}</p>
         </div>
       </div>
+      {finished && !session && <SessionShare sessionId={finished} />}
       {error && <p role="alert">{tr(error)}</p>}
       <div className="gb-row">
         {session ? (

@@ -141,6 +141,14 @@ export async function POST(req: NextRequest) {
         )
       ).rows;
     await db.query("SELECT pg_advisory_xact_lock(71,$1)", [id]);
+    if (op === "deleteCapture") {
+      const result = await db.query(
+        "DELETE FROM gb_memories WHERE id=$1 AND profile_id=$2 AND kind='robot' RETURNING id",
+        [integer(b.memory), id],
+      );
+      requireThat(result.rowCount, 404);
+      return { removed: result.rows[0].id };
+    }
     if (op === "monthly") return monthly(db, id, b.zone);
     if (op === "wrappedOpened") {
       const result = await db.query(

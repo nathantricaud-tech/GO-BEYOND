@@ -1,9 +1,16 @@
 import type { Card, Look } from "./model";
 export type Person = { id: number; alias: string; look: Look | null };
-export type Link = Person & { sender: number; accepted: boolean; sent: Card | null; received: Card | null };
+export type Link = Person & {
+  unread: boolean;
+  sender: number;
+  accepted: boolean;
+  sent: Card | null;
+  received: Card | null;
+};
 export type Group = {
   id: number;
   creator: number;
+  size: number;
   title: string;
   code: string | null;
   emblem: string;
@@ -23,18 +30,86 @@ export type Post = {
   reactions: { member: number; reaction: string }[];
   answers: { member: number; response: string }[];
 };
-export type Room = { members: Person[]; posts: Post[] };
+export type Room = { members: Person[]; posts: Post[]; invited: Pick<Person, "id" | "alias">[] };
+export type ChatLine = Pick<Post, "id" | "author" | "body" | "created">;
+export type Thread = { items: ChatLine[]; more: boolean };
+export type Run = (op: string, data?: Record<string, unknown>) => Promise<boolean>;
 export type Network = {
   alias: string;
   code: string;
   reminders: boolean;
   links: Link[];
   groups: Group[];
+  invitations: (Pick<Group, "id" | "title" | "emblem"> & { alias: string })[];
   blocked: Person[];
 };
 export const emblems = ["✦", "☀", "☾", "❖", "✿"];
 export const reactions = ["♥", "★", "✦"];
 export const crewText = {
+  addFriend: ["Ajouter un ami", "Add friend"],
+  inviteCode: ["Code de ton ami", "Friend code"],
+  copyCode: ["Copier", "Copy"],
+  copied: ["Copié", "Copied"],
+  copyHelp: ["Sélectionne le code pour le copier.", "Select the code to copy it."],
+  manage: ["Réglages de l’équipe", "Crew settings"],
+  back: ["Retour", "Back"],
+  options: ["Options", "Options"],
+  requests: ["Invitations", "Invites"],
+  friendsHint: [
+    "Ajoute un ami avec son code pour discuter.",
+    "Add a friend with their code to start chatting.",
+  ],
+  noGroups: ["Crée un groupe avec tes amis.", "Create a group with your friends."],
+  privateChat: ["Message", "Message"],
+  privateNote: ["Discussion privée", "Private chat"],
+  directInput: ["Message privé", "Direct message"],
+  older: ["Messages précédents", "Earlier messages"],
+  newMessage: ["Nouveau message", "New message"],
+  startChat: ["Envoie le premier message.", "Send the first message."],
+  messageHint: ["Écrire un message…", "Write a message…"],
+  directWarning: [
+    "Garde tes coordonnées et tes informations de santé privées.",
+    "Keep contact and health details private.",
+  ],
+  newGroup: ["Nouveau groupe", "New group"],
+  groupInfo: ["Infos du groupe", "Group info"],
+  chooseFriends: ["Choisir des amis", "Choose friends"],
+  groupHelp: [
+    "Chacun reçoit une invitation et voit les nouveaux messages après avoir rejoint le groupe.",
+    "Friends receive an invite and see new messages once they join.",
+  ],
+  pendingGroup: ["Invitation envoyée", "Invite sent"],
+  inviteMore: ["Inviter des amis", "Invite friends"],
+  joinByCode: ["Rejoindre avec un code", "Join with a code"],
+  joinWarning: [
+    "Ton pseudo et ton robot seront visibles par les autres membres, y compris les amis de la personne qui t’invite.",
+    "Members, including the host’s other friends, will see your alias and robot.",
+  ],
+  expired: ["La liste a changé. Actualise et réessaie.", "The list changed. Refresh and try again."],
+  challenges: ["Défis", "Challenges"],
+  sessions: ["Séances", "Sessions"],
+  newPlan: ["Organiser une séance", "Plan a session"],
+  scheduleHint: [
+    "Choisis une date à venir dans les douze prochains mois.",
+    "Pick a future date within the next twelve months.",
+  ],
+  shareSession: ["Partager une séance", "Share a session"],
+  shareThis: ["Partager cette séance", "Share this session"],
+  toGroup: ["Choisir le groupe", "Choose a group"],
+  noSession: ["Aucune séance terminée avec un exercice.", "No completed sessions with exercises yet."],
+  noDestination: [
+    "Rejoins un groupe dans Beyond Crew pour partager ta séance.",
+    "Join a group in Beyond Crew to share your session.",
+  ],
+  includeDetails: [
+    "Ajouter la durée active et le nombre d’exercices",
+    "Include active time and exercise count",
+  ],
+  previewShare: ["Aperçu du partage", "Share preview"],
+  posted: ["Séance partagée", "Session shared"],
+  capture: ["Souvenir", "Memory"],
+  challengeDone: ["Robot ajouté", "Robot added"],
+  reactions: ["Réactions et commentaires", "Reactions and comments"],
   intro: [
     "Partage ton code seulement avec des personnes que tu connais. Tes amis et coéquipiers voient ton pseudo et ton robot.",
     "Only give your code to people you know. Friends and teammates see your alias and robot.",
@@ -139,13 +214,14 @@ export const crewText = {
     "If you leave, your posts and media will stay hidden even if you come back. Continue?",
   ],
   confirmRemove: [
-    "Retirer cet ami vous sépare aussi dans les groupes communs. Continuer ?",
-    "Removing this friend also separates you in shared groups. Continue?",
+    "Retirer cet ami efface votre conversation privée et vous sépare dans les groupes communs. Continuer ?",
+    "Removing this friend clears your private chat and separates you in shared groups. Continue?",
   ],
   confirmBlock: [
-    "Le blocage sépare les membres des groupes communs. Continuer ?",
-    "Blocking separates members in shared groups. Continue?",
+    "Bloquer cette personne efface votre conversation privée et vous sépare dans les groupes communs. Continuer ?",
+    "Blocking clears your private chat and separates you in shared groups. Continue?",
   ],
+  confirmMessage: ["Supprimer ce message pour vous deux ?", "Delete this message for both of you?"],
   confirmDelete: ["Supprimer cette publication et son média ?", "Delete this post and its media?"],
   invalidMedia: [
     "Média trop grand, trop long ou format non pris en charge.",

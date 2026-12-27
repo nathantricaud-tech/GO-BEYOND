@@ -2,6 +2,12 @@ import type { Lang } from "../i18n";
 import type { Robot } from "./model";
 
 const text = {
+  deleteCapture: ["Supprimer la capture", "Delete capture"],
+  confirmCapture: [
+    "Supprimer cette capture de la galerie et du RoboLab ? Les copies déjà partagées resteront visibles.",
+    "Delete this capture from the gallery and RoboLab? Previously shared copies will stay visible.",
+  ],
+  removedCapture: ["Capture supprimée", "Capture deleted"],
   deletePlan: ["Supprimer ce menu", "Delete meal plan"],
   deleteNow: ["Confirmer la suppression", "Confirm deletion"],
   deletePlanConfirm: [

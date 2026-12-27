@@ -1376,6 +1376,122 @@ dialog.gb-monthly {
     top: calc(165px + env(safe-area-inset-top)) !important;
   }
 }
+/* Keep the Gallery tab tappable before the user moves the arcade dock. */
+body:has(.bit-progress) .gb-play[data-default="true"] {
+  top: calc(190px + env(safe-area-inset-top)) !important;
+}
+@media (min-width: 640px) {
+  body:has(.bit-progress) .gb-play[data-default="true"] {
+    top: calc(235px + env(safe-area-inset-top)) !important;
+  }
+}
 .gb-training .gb-session .gb-row .gb-sport-arcade {
   flex: none;
 }
+
+/* Crew directory, profile, and conversations */
+.gb-crew {
+  max-width: 640px;
+  margin-inline: auto;
+  --crew-line: color-mix(in srgb, var(--bit-ink) 24%, #282747);
+}
+.gb-crew-head, .gb-compose, .gb-crew .gb-peer, .gb-code, .gb-team-entries {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+.gb-crew .gb-crew-head h3 {
+  flex:1;
+  font-size:clamp(16px,4.7vw,22px);
+}
+.gb-crew .gb-crew-head .gb-btn,
+.gb-crew .gb-compose button {
+  width:44px;
+  height:44px;
+  flex:none;
+  font:bold 21px system-ui;
+  padding:0;
+  display:grid;
+  place-items:center;
+}
+.gb-crew .gb-crew-head .gb-btn { background:var(--gb-inset); }
+.gb-crew .gb-code {justify-content:space-between;flex-wrap:wrap}
+.gb-crew .gb-code code {font-size:clamp(13px,3.8vw,16px);letter-spacing:.04em}
+.gb-roster {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,252px),1fr));gap:8px}
+.gb-roster:empty {display:none}
+.gb-crew .gb-peer {
+  text-align:left;
+  padding:6px 12px;
+  border:1px solid var(--crew-line);
+  border-radius:8px;
+  background:linear-gradient(108deg,color-mix(in srgb,var(--gb-glow) 13%,#1a1733),#14112b);
+  color:var(--gb-text);
+  min-height:54px;
+  width:100%;
+}
+.gb-crew :is(label,button).gb-peer {cursor:pointer}
+.gb-crew .gb-peer:is(:hover,:has(input:checked)) {border-color:var(--bit-ink)}
+.gb-crew .gb-peer :is(div,b) {flex:1;min-width:0;}
+.gb-crew .gb-peer canvas {margin:0}
+.gb-crew .gb-peer small,.gb-team-entries small {display:block}
+.gb-crew .gb-peer span {color:var(--bit-ink);font:500 24px/1 system-ui}
+.gb-crew .gb-peer i {width:9px;height:9px;background:var(--bit-ink);box-shadow:0 0 10px var(--bit-ink)}
+.gb-crew .gb-emblem {width:54px;display:grid;place-items:center}
+.gb-crew .gb-profile {display:grid;justify-items:center;gap:6px;padding:8px 0 20px;
+  background:linear-gradient(transparent 35%,#14122b 97%),url(/arcade-ridge.svg) center/cover}
+.gb-crew .gb-lounge {
+  flex-wrap:nowrap;
+  min-height:108px;
+  overflow-x:auto;
+  padding:10px 6px;
+  justify-content:safe center;
+  scrollbar-width:thin;
+}
+.gb-crew .gb-lounge >div {flex:0 0 78px}
+.gb-crew .gb-lounge canvas {width:66px!important}
+.gb-crew .gb-lounge small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gb-crew .gb-thread {
+  max-height:clamp(216px,37dvh,460px);
+  min-height:112px;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  padding:12px;
+  background:#0f0d26c9;
+  border:1px solid var(--crew-line);
+  border-radius:8px;
+  overflow:auto;
+  scrollbar-width:thin;
+}
+.gb-crew .gb-zero {margin:auto;text-align:center;padding:20px 4px}
+.gb-crew .gb-bubble {
+  align-self:flex-start;
+  max-width:90%;
+  border-radius:12px 12px 12px 2px;
+  background:#2e2f52;
+  border:1px solid #494b72;
+  padding:8px 12px 4px;
+  min-width:7rem;
+}
+.gb-crew .gb-bubble[data-mine=true] {
+  background:color-mix(in srgb,var(--gb-glow) 27%,#19163b);
+  border-color:color-mix(in srgb,var(--bit-ink) 58%,transparent);
+  align-self:flex-end;
+  border-radius:12px 12px 2px;
+}
+.gb-crew .gb-bubble p {font-size:15px;color:white;white-space:pre-wrap}
+.gb-crew .gb-bubble .gb-row b {font-size:12px;color:var(--bit-ink)}
+.gb-bubble-foot {font-size:11px;color:var(--gb-muted);display:flex;align-items:center;justify-content:space-between}
+.gb-bubble-foot button {padding:3px 4px;min-width:36px;font-size:16px;cursor:pointer}
+.gb-crew article.gb-bubble summary {padding:2px 6px;min-height:26px;text-align:right;list-style:none;background:transparent;color:var(--gb-muted)}
+.gb-crew .gb-bubble:has(details[open]) {width:100%;max-width:100%}
+.gb-crew .gb-compose {gap:6px}
+.gb-crew .gb-compose input {min-width:0;flex:1;margin:0;}
+.gb-crew .gb-chat-options summary,.gb-crew .gb-info summary {color:var(--gb-muted);font:500 13px system-ui}
+.gb-crew .gb-stack > details[open] > summary {margin-bottom:10px}
+.gb-crew .gb-team-entries {flex-wrap:wrap;text-align:center}
+.gb-crew .gb-team-entries >div {min-width:62px}
+.gb-collection .gb-btn.gb-danger,.gb-crew .gb-danger {color:#ffbdb2;background:#351f39;border-color:#73455b;}
+.gb-share-session input[type=checkbox]{accent-color:var(--bit-ink);margin-right:5px;width:18px;height:18px;vertical-align:middle}
+.gb-share-session select {max-width:100%;display:block;width:100%;color:white;background:#171630;padding:10px;min-height:44px;border:1px solid var(--gb-line)}

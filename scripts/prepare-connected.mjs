@@ -28,7 +28,7 @@ try {
   await client.query("SELECT id,user_id,avatar FROM user_profiles LIMIT 0");
   await client.query("SELECT id,profile_id,exercise_name,log_date,calories_burned FROM workout_logs LIMIT 0");
   await client.query("SELECT profile_id,log_date FROM food_logs LIMIT 0");
-  for (const file of ["001_connected.sql", "002_crew.sql"]) {
+  for (const file of ["001_connected.sql", "002_crew.sql", "003_crew_chat.sql"]) {
     const sql = await readFile(new URL("../migrations/" + file, import.meta.url), "utf8");
     const statements = sql.trim().match(/^BEGIN;([\s\S]*)COMMIT;$/);
     if (!statements) throw Error("Unexpected migration format");
@@ -42,8 +42,10 @@ try {
   await client.query("SELECT id,author,kind,hidden FROM gb_posts LIMIT 0");
   await client.query("SELECT profile_id,log_id FROM gb_receipts LIMIT 0");
   await client.query("SELECT profile_id,card FROM gb_memories LIMIT 0");
+  await client.query("SELECT nonce,body,seen,hidden,reported FROM gb_direct_messages LIMIT 0");
+  await client.query("SELECT crew,invitee,expires FROM gb_crew_invites LIMIT 0");
   await client.query("COMMIT");
-  console.log("Connected schema verified. Both additive migrations committed.");
+  console.log("Connected schema verified. Additive migrations committed.");
 } catch (error) {
   await client.query("ROLLBACK").catch(() => {});
   console.error(

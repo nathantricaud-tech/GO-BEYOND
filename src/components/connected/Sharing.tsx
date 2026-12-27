@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useHub, useCopy, post } from "./Hub";
+import { activeMs, clock } from "@/lib/connected/time";
+import type { Session } from "@/lib/connected/model";
 import { crewText, type Link, type Network } from "@/lib/connected/crew";
 
 function useSharing() {
@@ -132,6 +134,147 @@ export function MyUploads() {
         </button>
       )}
       {error && <p role="alert">{tr("failed")}</p>}
+    </div>
+  );
+}
+
+type Finished = Session & { ended: string };
+export function SessionShare({
+  sessionId,
+  group,
+  onShared,
+}: {
+  sessionId?: string;
+  group?: number;
+  onShared?: () => void;
+}) {
+  const { request, tr, w, lang, loading, error } = useSharing();
+  const { read } = useHub();
+  const [open, show] = useState(false),
+    [busy, wait] = useState(false),
+    [failed, fail] = useState(false);
+  const [recent, load] = useState<Finished[]>([]),
+    [groups, setGroups] = useState<Network["groups"]>([]);
+  const [dest, select] = useState(group ?? 0),
+    [chosen, pick] = useState(""),
+    [details, include] = useState(false),
+    [done, mark] = useState(false);
+  const row = recent.find((r) => r.id === chosen);
+  async function start() {
+    wait(true);
+    fail(false);
+    include(false);
+    select(group ?? 0);
+    try {
+      const [sessions, net] = await Promise.all([
+        read<Finished[]>("history"),
+        group ? null : request<Network | null>("network"),
+      ]);
+      if (!group && net === undefined) throw new Error();
+      const available = sessions.filter((s) => s.count && (!sessionId || s.id === sessionId));
+      load(available);
+      pick(available[0]?.id ?? "");
+      setGroups(net?.groups ?? []);
+      show(true);
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
+  async function share() {
+    if (!dest || !row || busy) return;
+    wait(true);
+    const ok = await request("publish", {
+      group: dest,
+      kind: "session",
+      consent: true,
+      sessionId: row.id,
+      details,
+    });
+    if (ok) {
+      show(false);
+      mark(true);
+      onShared?.();
+    }
+    wait(false);
+  }
+  return (
+    <div className="gb-stack gb-share-session">
+      {done && <small role="status">{w("posted")}</small>}
+      {!open ? (
+        <button className="gb-btn" disabled={busy || loading} onClick={start}>
+          {w(sessionId ? "shareThis" : "shareSession")}
+        </button>
+      ) : (
+        <div className="gb-card gb-stack">
+          {!group && groups.length === 0 ? (
+            <p>{w("noDestination")}</p>
+          ) : !row ? (
+            <p>{w("noSession")}</p>
+          ) : (
+            <>
+              {!group && (
+                <label>
+                  {w("toGroup")}
+                  <select disabled={busy} value={dest} onChange={(e) => select(Number(e.target.value))}>
+                    <option value={0}>—</option>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.emblem} {g.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {!sessionId && (
+                <label>
+                  {w("shareSession")}
+                  <select
+                    value={chosen}
+                    disabled={busy}
+                    onChange={(e) => {
+                      pick(e.target.value);
+                      include(false);
+                    }}
+                  >
+                    {recent.map((s) => (
+                      <option value={s.id} key={s.id}>
+                        {new Date(s.ended).toLocaleString(lang)} · {clock(activeMs(s))}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                <input
+                  disabled={busy}
+                  type="checkbox"
+                  checked={details}
+                  onChange={(e) => include(e.target.checked)}
+                />
+                {w("includeDetails")}
+              </label>
+              <div className="gb-quote">
+                <small>{w("previewShare")}</small>
+                <p>{w("session")}</p>
+                {details && (
+                  <p>
+                    {tr("log")} · {row.count} · {clock(activeMs(row))}
+                  </p>
+                )}
+              </div>
+              <button className="gb-action" disabled={!dest || busy || loading} onClick={share}>
+                {w("share")}
+              </button>
+            </>
+          )}
+          <button className="gb-btn" disabled={busy} onClick={() => show(false)}>
+            {tr("cancel")}
+          </button>
+        </div>
+      )}
+      {(failed || error) && <p role="alert">{tr("failed")}</p>}
     </div>
   );
 }

@@ -2,18 +2,16 @@ import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import { NextRequest } from "next/server";
 import type { PoolClient } from "pg";
-import { action, Fault, integer, limited, requireThat } from "@/lib/connected/db";
+import { action, Fault, integer, limited, requireThat, uuid } from "@/lib/connected/db";
 import { emblems, reactions } from "@/lib/connected/crew";
 import { look } from "@/lib/connected/model";
 import { exercises } from "@/lib/exercises-db";
+import { direct, disconnect, inviteGroup, message, respondGroup } from "@/lib/connected/chat-db";
+import { loggedSession } from "@/lib/connected/wrapped-db";
+import { activeMs, clock } from "@/lib/connected/time";
 
 const code = () => randomBytes(12).toString("base64url");
 const visibleLook = `jsonb_build_object('robot',c.state->'robot','gear',c.state->'gear','stage',c.state->'stage')`;
-function message(value: unknown, max = 350) {
-  const text = limited(value, max);
-  requireThat(!/(@|https?:|www\.|\b\w+\.(com|fr|org|io|net)\b|(?:\d[ \-.]*){7}|[\u202a-\u202e])/i.test(text));
-  return text;
-}
 async function media(data: unknown) {
   const input = limited(data, 3400000);
   const parts = /^data:(image\/(?:jpeg|png|webp)|video\/(?:webm|mp4));base64,([A-Za-z0-9+/=]+)$/.exec(input);
@@ -96,6 +94,8 @@ async function network(db: PoolClient, id: number) {
       `SELECT h.profile_id AS id,h.alias,l.sender,l.accepted,
    CASE WHEN l.accepted THEN CASE WHEN sender=$1 THEN from_sender ELSE from_recipient END END AS sent,
    CASE WHEN l.accepted THEN CASE WHEN sender=$1 THEN from_recipient ELSE from_sender END END AS received,
+   l.accepted AND EXISTS(SELECT 1 FROM gb_direct_messages d WHERE d.recipient=$1 AND d.sender=h.profile_id
+     AND NOT d.seen AND NOT d.hidden) AS unread,
    CASE WHEN l.accepted THEN ${visibleLook} END AS look FROM gb_links l
    JOIN gb_handles h ON h.profile_id=CASE WHEN sender=$1 THEN recipient ELSE sender END
    JOIN gb_companions c ON c.profile_id=h.profile_id WHERE $1 IN(sender,recipient)`,
@@ -104,7 +104,8 @@ async function network(db: PoolClient, id: number) {
   ).rows;
   const groups = (
     await db.query(
-      `SELECT g.id,g.title,g.creator,g.emblem,g.expires,CASE WHEN g.creator=$1 THEN g.code END AS code
+      `SELECT g.id,g.title,g.creator,g.emblem,g.expires,CASE WHEN g.creator=$1 THEN g.code END AS code,
+     (SELECT count(*)::int FROM gb_members x WHERE x.crew=g.id) AS size
    FROM gb_crews g JOIN gb_members m ON m.crew=g.id WHERE m.member=$1 ORDER BY g.id`,
       [id],
     )
@@ -115,13 +116,21 @@ async function network(db: PoolClient, id: number) {
       [id],
     )
   ).rows;
-  return { ...me, links, groups, blocked };
+  const invitations = (
+    await db.query(
+      `SELECT g.id,g.title,g.emblem,h.alias FROM gb_crew_invites i JOIN gb_crews g ON i.crew=g.id
+     JOIN gb_handles h ON h.profile_id=g.creator WHERE i.invitee=$1 AND i.expires>now() ORDER BY i.expires`,
+      [id],
+    )
+  ).rows;
+  return { ...me, links, groups, blocked, invitations };
 }
 async function separate(db: PoolClient, id: number, other: number) {
   await db.query("DELETE FROM gb_links WHERE (sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1)", [
     id,
     other,
   ]);
+  await disconnect(db, id, other);
   // Leave the common room, or remove the other member when I am the owner.
   await db.query(
     `DELETE FROM gb_members m USING gb_crews g WHERE m.crew=g.id AND m.member=CASE WHEN g.creator=$1 THEN $2::int ELSE $1::int END
@@ -152,10 +161,17 @@ async function room(db: PoolClient, id: number, group: number) {
       [group, id],
     )
   ).rows;
-  return { members, posts };
+  const invited = (
+    await db.query(
+      `SELECT i.invitee AS id,h.alias FROM gb_crew_invites i JOIN gb_handles h ON h.profile_id=i.invitee
+     JOIN gb_crews g ON i.crew=g.id WHERE i.crew=$1 AND g.creator=$2 AND i.expires>now()`,
+      [group, id],
+    )
+  ).rows;
+  return { members, posts, invited };
 }
 async function charge(db: PoolClient, { id }: { id: number }, b: Record<string, unknown>) {
-  if (["network", "room", "reminders", "enable", "uploads"].includes(limited(b.op, 24))) return;
+  if (["network", "room", "reminders", "enable", "uploads", "direct"].includes(limited(b.op, 24))) return;
   const rate = await db.query(
     `INSERT INTO gb_limits(actor,bucket) SELECT profile_id,date_trunc('minute',now()) FROM gb_handles WHERE profile_id=$1
       ON CONFLICT(actor,bucket) DO UPDATE SET count=gb_limits.count+1 RETURNING count`,
@@ -171,6 +187,7 @@ export async function POST(req: NextRequest) {
       const id = profile.id,
         op = limited(b.op, 24);
       if (op === "network") return network(db, id);
+      if (["direct", "sendDirect", "deleteDirect", "reportDirect"].includes(op)) return direct(db, id, op, b);
       if (op === "uploads" || op === "eraseUpload") {
         // List only the author's metadata. This also lets them erase a media file
         // after leaving the room, or after a report, without regaining room access.
@@ -217,7 +234,22 @@ export async function POST(req: NextRequest) {
       const self = await db.query("SELECT 1 FROM gb_handles WHERE profile_id=$1", [id]);
       requireThat(self.rowCount, 403);
       if (
-        ["invite", "accept", "remove", "block", "unblock", "join", "leave", "revoke", "renew"].includes(op)
+        [
+          "invite",
+          "accept",
+          "remove",
+          "block",
+          "unblock",
+          "join",
+          "leave",
+          "revoke",
+          "renew",
+          "create",
+          "inviteGroup",
+          "cancelInvite",
+          "acceptGroup",
+          "declineGroup",
+        ].includes(op)
       ) {
         // Serialize graph updates so a friendship cannot be revoked while a group is being joined.
         await db.query("SELECT pg_advisory_xact_lock(72,0)");
@@ -275,7 +307,15 @@ export async function POST(req: NextRequest) {
             "SELECT 1 FROM gb_links WHERE (sender=$1 AND recipient=$2) OR (sender=$2 AND recipient=$1)",
             [id, other],
           );
-          requireThat(link.rowCount, 403);
+          if (!link.rowCount) {
+            requireThat(op === "block" && id !== other, 403);
+            const common = await db.query(
+              `SELECT 1 FROM gb_members x JOIN gb_members y ON y.crew=x.crew
+               WHERE x.member=$1 AND y.member=$2 LIMIT 1`,
+              [id, other],
+            );
+            requireThat(common.rowCount, 403);
+          }
           if (op === "block")
             await db.query("INSERT INTO gb_blocks(actor,target) VALUES($1,$2)", [id, other]);
           await separate(db, id, other);
@@ -289,6 +329,13 @@ export async function POST(req: NextRequest) {
           [id, title, emblem, code()],
         );
         await db.query("INSERT INTO gb_members(crew,member) VALUES($1,$2)", [created.rows[0].id, id]);
+        const group = created.rows[0].id;
+        await inviteGroup(db, id, group, b.friends ?? []);
+        return { ...(await network(db, id)), openGroup: group };
+      } else if (op === "acceptGroup" || op === "declineGroup") {
+        const group = integer(b.group);
+        await respondGroup(db, id, group, op === "acceptGroup");
+        if (op === "acceptGroup") return { ...(await network(db, id)), openGroup: group };
       } else if (op === "join") {
         const crew = (
           await db.query("SELECT id FROM gb_crews WHERE code=$1 AND expires>now()", [limited(b.code, 16, 16)])
@@ -302,6 +349,8 @@ export async function POST(req: NextRequest) {
         );
         requireThat(check.rows[0].size < 12 && check.rows[0].size === check.rows[0].friends, 403);
         await db.query("INSERT INTO gb_members(crew,member) VALUES($1,$2)", [crew.id, id]);
+        await db.query("DELETE FROM gb_crew_invites WHERE crew=$1 AND invitee=$2", [crew.id, id]);
+        return { ...(await network(db, id)), openGroup: crew.id };
       } else {
         const group = integer(b.group);
         const access = (
@@ -312,7 +361,16 @@ export async function POST(req: NextRequest) {
           )
         ).rows[0];
         requireThat(access, 403);
-        if (op === "leave") {
+        if (op === "inviteGroup" || op === "cancelInvite") {
+          requireThat(access.creator === id, 403);
+          if (op === "inviteGroup") await inviteGroup(db, id, group, b.friends);
+          else
+            await db.query("DELETE FROM gb_crew_invites WHERE crew=$1 AND invitee=$2", [
+              group,
+              integer(b.other),
+            ]);
+          return room(db, id, group);
+        } else if (op === "leave") {
           requireThat(access.creator !== id, 403);
           await db.query("DELETE FROM gb_members WHERE crew=$1 AND member=$2", [group, id]);
         } else if (op === "renew" || op === "revoke") {
@@ -392,14 +450,25 @@ export async function POST(req: NextRequest) {
                 ).rows[0]?.card;
                 requireThat(card, 403);
               } else if (kind === "session") {
-                requireThat(
-                  (
-                    await db.query(
-                      "SELECT 1 FROM gb_sessions WHERE profile_id=$1 AND ended IS NOT NULL LIMIT 1",
-                      [id],
-                    )
-                  ).rowCount,
-                );
+                // Only a finished, non-empty session owned by the sender can be shared.
+                // No internal IDs, exact dates, exercises, goals or health metrics leave this query.
+                const completed = (
+                  await db.query(
+                    `SELECT s.started,s.ended,s.rest_ms,
+                    (SELECT count(*)::int FROM gb_receipts r JOIN workout_logs w
+                      ON r.log_id=w.id AND w.profile_id=s.profile_id
+                      WHERE r.session_id=s.id AND r.profile_id=s.profile_id) AS count
+                   FROM gb_sessions s WHERE s.profile_id=$1 AND s.ended IS NOT NULL
+                     AND ($2::uuid IS NULL OR s.id=$2) AND ${loggedSession}
+                   ORDER BY s.ended DESC LIMIT 1`,
+                    [id, b.sessionId == null ? null : uuid(b.sessionId)],
+                  )
+                ).rows[0];
+                requireThat(completed);
+                if (b.details === true) {
+                  requireThat(b.sessionId);
+                  body = completed.count + " " + clock(activeMs(completed));
+                }
               } else if (kind === "media") {
                 await db.query("SELECT pg_advisory_xact_lock(73,$1)", [id]);
                 const quota = await db.query(
@@ -440,6 +509,15 @@ export async function POST(req: NextRequest) {
               requireThat(game);
               body = game.detail.game + " " + game.detail.ms;
             } else {
+              requireThat(
+                !(
+                  await db.query(
+                    "SELECT 1 FROM gb_posts WHERE parent=$1 AND author=$2 AND kind='entry' AND NOT hidden",
+                    [parent, id],
+                  )
+                ).rowCount,
+                409,
+              );
               const state = (await db.query("SELECT state FROM gb_companions WHERE profile_id=$1", [id]))
                 .rows[0].state;
               card = { look: look(state), lines: [] };
