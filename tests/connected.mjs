@@ -676,3 +676,120 @@ test("overnight sessions stay together by UTC end date and legacy entries remain
   assert.equal(await dayColor(a, "2024-02-29"), "workout");
   assert.equal((await todayLog(a, "2024-02-29")).energy, 7);
 });
+
+async function players() {
+  const users = await Promise.all(["nova", "titan", "sylve"].map(account));
+  for (const user of users) {
+    await user.connected("sync");
+    user.code = (await user.crew("enable", { alias: "Pixel " + user.id })).code;
+  }
+  return users;
+}
+async function link(a, b) {
+  await a.crew("invite", { code: b.code });
+  await b.crew("accept", { other: a.id });
+}
+
+test("private chat requires accepted friendship, deduplicates sends and respects reports and blocks", async () => {
+  const [a, b, c] = await players();
+  const toB = { other: b.id },
+    toA = { other: a.id };
+  await a.crew("invite", { code: b.code });
+  const send = { ...toB, nonce: randomUUID(), body: "One quick game?" };
+  await a.crew("sendDirect", send, 403);
+  await b.crew("accept", toA);
+  await a.crew("sendDirect", { ...send, body: "test@example.invalid" }, 400);
+  const one = (await a.crew("sendDirect", send)).items[0];
+  assert.equal((await a.crew("sendDirect", send)).items.length, 1);
+  assert.equal((await b.crew("network")).links[0].unread, true);
+  await c.crew("direct", toA, 403);
+  assert.equal((await b.crew("direct", toA)).items[0].body, send.body);
+  assert.equal((await b.crew("network")).links[0].unread, false);
+  await b.crew("deleteDirect", { ...toA, post: one.id }, 403);
+  await b.crew("sendDirect", { ...toA, nonce: randomUUID(), body: "Ready!" });
+  assert.equal((await a.crew("direct", toB)).items[1].body, "Ready!");
+  assert.equal((await b.crew("reportDirect", { ...toA, post: one.id })).items.length, 1);
+  const removable = await a.crew("sendDirect", { ...send, nonce: randomUUID() });
+  await a.crew("deleteDirect", { ...toB, post: removable.items[1].id });
+  assert.equal((await b.crew("direct", toA)).items.length, 1);
+  await b.crew("block", toA);
+  await a.crew("direct", toB, 403);
+  await a.crew("sendDirect", send, 403);
+  await b.crew("unblock", toA);
+  await link(a, b);
+  assert.deepEqual((await b.crew("direct", toA)).items, []);
+});
+
+test("friend selection and named groups require invitation, consent and current membership", async () => {
+  const [a, b, c] = await players();
+  await link(a, b);
+  const options = { title: "Night Owls", emblem: "☾" };
+  await a.crew("create", { ...options, friends: [b.id, c.id] }, 403);
+  assert.equal((await b.crew("network")).invitations.length, 0);
+  assert.equal((await a.crew("network")).groups.length, 0);
+  await link(a, c);
+  await a.crew("create", { ...options, friends: [b.id, b.id] }, 400);
+  const group = (await a.crew("create", { ...options, friends: [b.id, c.id] })).openGroup;
+  const G = { group };
+  assert.equal((await a.crew("room", G)).invited.length, 2);
+  await b.crew("room", G, 403);
+  assert.equal((await b.crew("network")).invitations[0].title, options.title);
+  await a.crew("publish", { ...G, kind: "chat", body: "Before joining" });
+  await b.crew("acceptGroup", G);
+  assert.equal((await b.crew("room", G)).posts.length, 0);
+  await b.crew("inviteGroup", { ...G, friends: [c.id] }, 403);
+  await c.crew("declineGroup", G);
+  await c.crew("acceptGroup", G, 403);
+  await a.crew("inviteGroup", { ...G, friends: [c.id] });
+  await a.crew("cancelInvite", { ...G, other: c.id });
+  await c.crew("acceptGroup", G, 403);
+  await a.crew("inviteGroup", { ...G, friends: [c.id] });
+  await c.crew("acceptGroup", G);
+  const room = await c.crew("room", G);
+  assert.equal(room.members.length, 3);
+  assert.equal(room.invited.length, 0);
+  await b.crew("direct", { other: c.id }, 403);
+  await c.crew("publish", { ...G, kind: "chat", body: "Hello together!" });
+  assert.equal((await b.crew("room", G)).posts.length, 1);
+  const challenge = (await b.crew("publish", { ...G, kind: "challenge", mode: "looks" })).posts[0];
+  await c.crew("contribute", { ...G, post: challenge.id, consent: true });
+  await c.crew("contribute", { ...G, post: challenge.id, consent: true }, 409);
+  await b.crew("block", { other: c.id });
+  await b.crew("room", G, 403);
+  await a.crew("inviteGroup", { ...G, friends: [b.id] });
+  await b.crew("acceptGroup", G, 403);
+  await a.crew("block", { other: c.id });
+  await c.crew("room", G, 403);
+});
+
+test("session shares keep private fields out and capture deletion only touches the owner's robot image", async () => {
+  const [a, b] = await players();
+  await link(a, b);
+  const group = (await a.crew("create", { title: "Together", emblem: "✦", friends: [b.id] })).openGroup;
+  await b.crew("acceptGroup", { group });
+  const sessionId = (await a.connected("start", { plan: "SECRET" })).session.id;
+  const share = { group, sessionId, kind: "session", consent: true };
+  await a.crew("publish", share, 400);
+  await a.connected("log", { sessionId, exercise: "c1", mode: "reps", sets: 2, reps: "10" });
+  await a.connected("finish", { sessionId });
+  await b.crew("publish", share, 400);
+  await a.crew("publish", { ...share, consent: false }, 400);
+  const hidden = (await a.crew("publish", share)).posts[0];
+  assert.equal(hidden.body, "");
+  const detailed = (await a.crew("publish", { ...share, details: true })).posts[0];
+  assert.match(detailed.body, /^1 \d+:\d\d$/);
+  assert(!JSON.stringify(detailed).includes(sessionId));
+  assert(!JSON.stringify(detailed).includes("SECRET"));
+  const period = utcDay().slice(0, 7);
+  await a.connected("memory", { period });
+  await a.connected("memory");
+  const [capture, card] = await a.connected("memories");
+  await b.connected("deleteCapture", { memory: capture.id }, 404);
+  await a.connected("deleteCapture", { memory: card.id }, 404);
+  await a.crew("friendCard", { other: b.id, memory: capture.id, consent: true });
+  await a.connected("deleteCapture", { memory: capture.id });
+  assert.deepEqual(await a.connected("memories"), [card]);
+  await a.crew("publish", { group, kind: "share", memory: capture.id, consent: true }, 403);
+  assert.deepEqual((await b.crew("network")).links[0].received, capture.card);
+  assert.equal((await a.connected("history"))[0].count, 1);
+});

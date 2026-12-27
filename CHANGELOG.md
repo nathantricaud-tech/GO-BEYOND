@@ -2,6 +2,22 @@
 
 Go further. Together.
 
+## 3.3 · Français
+
+- Dans RoboLab → Équipe, ajoute un ami avec son code. Après acceptation, ouvre son profil puis choisis « Message » pour discuter en privé. Un point signale les nouveaux messages.
+- Nomme un groupe et coche les amis à inviter. Chacun choisit de rejoindre le groupe. Les discussions, défis et séances ont chacun leur onglet. Le code des groupes existants reste utilisable.
+- Partage une séance terminée depuis son récapitulatif ou depuis l’onglet Séances du groupe. Seuls la durée et le nombre d’exercices peuvent être ajoutés sur demande. Les journaux restent privés.
+- Supprime tes captures de robot depuis Galerie ou Souvenirs après confirmation. Les cartes Wrapped et les copies déjà partagées sont conservées. Le bouton des jeux ne recouvre plus l’onglet Galerie par défaut.
+- Les messages peuvent être supprimés ou signalés. Le blocage reste possible entre membres d’un groupe sans lien d’amitié. Deux nouvelles tables conservent les conversations privées et les invitations de groupe.
+
+## 3.3 · English
+
+- In RoboLab → Crew, add friends by code. Once accepted, open a friend’s profile and tap Message to chat privately. A dot marks unread messages.
+- Name a group and select friends to invite. Each person chooses whether to join. Chat, challenges and sessions have their own tabs. Existing group codes still work.
+- Share a completed session from the recap or the group’s Sessions tab. Optionally include its duration and exercise count. Personal logs stay private.
+- Confirm deletion of your robot snapshots from Gallery or Memories. Wrapped cards and previously shared copies stay intact. The game button no longer covers the Gallery tab by default.
+- Messages can be deleted or reported. Group members can block each other even if they are not friends. Two new tables store private conversations and group invites.
+
 ## 3.2.1 · Français
 
 - Depuis chaque fiche, on peut démarrer ou reprendre une séance sans perdre sa saisie. Seule la quête du jour peut être validée à part. Elle conserve ses points et ses kcal estimées sans créer de séance ni colorer le calendrier en rouge.
@@ -32,6 +48,6 @@ Go further. Together.
 
 ## Maintenance
 
-Run `npm ci`, `npm run typecheck -- --incremental false`, `npm run lint` and `npm run build` with a configured database and session secret. Keep credentials outside version control. The Vercel release build applies the two additive SQL files in one transaction on the intended project. In case of failure the build stops. Roll back by restoring the previous ready deployment in Vercel. Keep the new tables for a later upgrade.
+Run `npm ci`, `npm run typecheck -- --incremental false`, `npm run lint` and `npm run build` with a configured database and session secret. Keep credentials outside version control. The Vercel release build applies the three additive SQL files in one transaction on the intended project. In case of failure the build stops. Roll back by restoring the previous ready deployment in Vercel. Keep the new tables for a later upgrade.
 
 Run integration tests only on a dedicated, disposable loopback database. See `tests/database.mjs`, `tests/connected.mjs`, `tests/monthly.mjs`, `tests/monthly.py`, `tests/session.py` and `tests/mobile.py`.

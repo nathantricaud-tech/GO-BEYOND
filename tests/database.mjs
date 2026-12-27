@@ -55,6 +55,7 @@ try {
   for (let pass = 1; pass <= 2; pass++) {
     await sql("migrations/001_connected.sql");
     await sql("migrations/002_crew.sql");
+    await sql("migrations/003_crew_chat.sql");
     assert.deepEqual(await snapshot(), before);
     console.log("Pass", pass, "legacy tables unchanged:", tables.length);
   }
